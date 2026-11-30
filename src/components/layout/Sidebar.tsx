@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   CheckSquare, 
@@ -39,7 +39,7 @@ const NAVIGATION_ITEMS: NavItem[] = [
   { name: 'Periods', href: '/periods', icon: Clock },
   { name: 'Events', href: '/events', icon: Calendar },
   { name: 'Calendar', href: '/calendar', icon: Calendar, comingSoon: true },
-  { name: 'Study', href: '/study', icon: BookOpen, comingSoon: true },
+  { name: 'Study', href: '/study', icon: BookOpen },
   { name: 'Habits', href: '/habits', icon: RefreshCw, comingSoon: true },
   { name: 'Journal', href: '/journal', icon: Book, comingSoon: true },
   { name: 'Finance', href: '/finance', icon: Wallet, comingSoon: true },
@@ -69,15 +69,13 @@ function ComingSoonItem({ item }: { item: NavItem }) {
 }
 
 export default function Sidebar() {
-  const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
+  // Remember which path the mobile menu was opened on: navigating elsewhere closes it
+  // without a setState-in-effect (the menu is open only while still on that path).
+  const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
+  const isOpen = openedOnPath === pathname;
+  const setIsOpen = (open: boolean) => setOpenedOnPath(open ? pathname : null);
   const supabase = createClient();
-  
-  // Close sidebar on route change
-  useEffect(() => {
-    setIsOpen(false);
-  }, [pathname]);
 
   if (pathname === '/login') return null;
 
