@@ -158,6 +158,89 @@ export function detectMigrationConflicts(source, target) {
 }
 
 /**
+ * Columns copied from YPT for rows that already exist in LifeOS (`--update-existing`).
+ * LifeOS-only columns (`user_id`, `goal_id`, `project_id`, `task_id`) and immutable ones
+ * (`id`, `created_at`) are intentionally excluded so links made in LifeOS are never overwritten.
+ */
+export const SYNCED_FIELDS = {
+  categories: ['name', 'color', 'sort_order', 'is_archived'],
+  spots: ['name', 'spot_group', 'latitude', 'longitude', 'radius_m', 'wifi_ssid'],
+  sessions: [
+    'category_id',
+    'spot_id',
+    'location_label',
+    'memo',
+    'tag_id',
+    'wifi_ssid',
+    'latitude',
+    'longitude',
+    'weather_code',
+    'temperature_c',
+    'pressure_hpa',
+    'pressure_diff_3h',
+    'pressure_diff_6h',
+    'day_type',
+    'univ_period',
+    'needs_review',
+    'start_event_id',
+    'stop_event_id',
+    'started_at',
+    'ended_at',
+    'duration_sec',
+  ],
+};
+
+/** Returns the IDs of sessions that are still running (`ended_at IS NULL`). */
+export function findActiveSessionIds(sessions) {
+  return (sessions ?? [])
+    .filter((s) => s.ended_at === null || s.ended_at === undefined)
+    .map((s) => s.id);
+}
+
+function normalizeFieldValue(field, value) {
+  if (value === undefined || value === null) return null;
+  // Timestamps may come back as "...+00:00" from one DB and "...Z" from another
+  if (field.endsWith('_at') && typeof value === 'string') {
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? value : ms;
+  }
+  return value;
+}
+
+/**
+ * Finds rows present in both datasets whose synced fields differ (e.g. a session stopped or
+ * edited in YPT after the initial migration). Returns the source values to apply per row.
+ */
+export function findChangedRows(sourceRows, targetRows, fields) {
+  const targetById = new Map((targetRows ?? []).map((r) => [r.id, r]));
+  const changed = [];
+  for (const src of sourceRows ?? []) {
+    const dst = targetById.get(src.id);
+    if (!dst) continue;
+    const changedFields = fields.filter(
+      (f) => normalizeFieldValue(f, src[f]) !== normalizeFieldValue(f, dst[f])
+    );
+    if (changedFields.length > 0) {
+      const values = {};
+      for (const f of changedFields) {
+        values[f] = src[f] ?? null;
+      }
+      changed.push({ id: src.id, fields: changedFields, values });
+    }
+  }
+  return changed;
+}
+
+/** Changed rows per table between the YPT dataset and the LifeOS dataset. */
+export function findChangedRowsByTable(source, target) {
+  return {
+    categories: findChangedRows(source.categories, target.categories, SYNCED_FIELDS.categories),
+    spots: findChangedRows(source.spots, target.spots, SYNCED_FIELDS.spots),
+    sessions: findChangedRows(source.sessions, target.sessions, SYNCED_FIELDS.sessions),
+  };
+}
+
+/**
  * Computes summary metrics for reconciliation between source and target datasets.
  */
 export function computeDatasetMetrics(dataset) {
@@ -258,15 +341,22 @@ export function compareDatasets(source, target, options = {}) {
         );
       }
     }
+  }
+
+  // Rows migrated earlier but edited / stopped in YPT afterwards. Only checked in exact mode:
+  // after cutover (superset mode) LifeOS is the source of truth and may legitimately edit
+  // migrated rows, so there we only guard the recorded durations.
+  const changedRows = findChangedRowsByTable(source, target);
+  if (!allowTargetSuperset) {
+    for (const [table, rows] of Object.entries(changedRows)) {
+      for (const row of rows) {
+        diffs.push(`Changed ${table} row ${row.id} in source: ${row.fields.join(', ')}`);
+      }
+    }
   } else {
-    // Compare duration_sec for migrated UUIDs specifically
-    const targetById = new Map(target.sessions.map((s) => [s.id, s]));
-    for (const srcSession of source.sessions) {
-      const dstSession = targetById.get(srcSession.id);
-      if (dstSession && (dstSession.duration_sec ?? null) !== (srcSession.duration_sec ?? null)) {
-        diffs.push(
-          `duration_sec mismatch for session ${srcSession.id}: source=${String(srcSession.duration_sec)} vs target=${String(dstSession.duration_sec)}`
-        );
+    for (const row of changedRows.sessions) {
+      if (row.fields.includes('duration_sec')) {
+        diffs.push(`duration_sec mismatch for session ${row.id}`);
       }
     }
   }
@@ -281,6 +371,7 @@ export function compareDatasets(source, target, options = {}) {
       spots: missingSpotIds,
       sessions: missingSessionIds,
     },
+    changed_rows: changedRows,
   };
 }
 

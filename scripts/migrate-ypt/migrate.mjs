@@ -5,6 +5,12 @@
  * Defaults to DRY-RUN mode (zero writes to target DB).
  * Pass `--execute` to actually insert rows with `ON CONFLICT DO NOTHING` semantics.
  *
+ * Run it twice over the life of the cutover:
+ *   1. Initial copy of past logs (YPT keeps being used afterwards).
+ *   2. Final sync right before switching the iOS Shortcut, with `--update-existing`, so rows
+ *      edited or stopped in YPT since step 1 are brought up to date as well.
+ * `--execute` refuses to run while a YPT session is still being timed (stop it first).
+ *
  * Required env vars:
  *   YPT_SUPABASE_URL
  *   YPT_SUPABASE_SERVICE_ROLE_KEY      (read-only usage; source DB is never modified)
@@ -16,6 +22,8 @@
  *   --execute                          Perform writes (otherwise dry-run)
  *   --backup-out <file.json>           Save raw exported YPT dataset to JSON file
  *   --update-settings                  Overwrite existing study_settings row if present
+ *   --update-existing                  Update already-migrated rows that changed in YPT
+ *                                      (goal_id / project_id / task_id set in LifeOS are kept)
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -28,6 +36,8 @@ import {
   compareDatasets,
   computeDatasetMetrics,
   detectMigrationConflicts,
+  findActiveSessionIds,
+  findChangedRowsByTable,
   loadLifeOsTargetDataset,
   loadYptSourceDataset,
   transformCategoryRow,
@@ -39,6 +49,7 @@ import {
 function parseArgs(argv) {
   let execute = false;
   let updateSettings = false;
+  let updateExisting = false;
   let backupOut = null;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -47,6 +58,8 @@ function parseArgs(argv) {
       execute = true;
     } else if (arg === '--update-settings') {
       updateSettings = true;
+    } else if (arg === '--update-existing') {
+      updateExisting = true;
     } else if (arg === '--backup-out') {
       backupOut = argv[i + 1] ?? null;
       if (!backupOut) {
@@ -58,7 +71,7 @@ function parseArgs(argv) {
     }
   }
 
-  return { execute, updateSettings, backupOut };
+  return { execute, updateSettings, updateExisting, backupOut };
 }
 
 function requireEnv(name) {
@@ -83,8 +96,26 @@ async function upsertIgnoreChunks(client, table, rows, onConflict = 'id') {
   return processed;
 }
 
+async function applyChangedRows(client, table, changedRows, userId) {
+  let updated = 0;
+  for (const row of changedRows) {
+    const { error } = await client
+      .from(table)
+      .update(row.values)
+      .eq('id', row.id)
+      .eq('user_id', userId);
+    if (error) {
+      throw new Error(
+        `Failed to update ${table} row ${row.id}: ${error.message} (code=${error.code})`
+      );
+    }
+    updated += 1;
+  }
+  return updated;
+}
+
 async function main() {
-  const { execute, updateSettings, backupOut } = parseArgs(process.argv.slice(2));
+  const { execute, updateSettings, updateExisting, backupOut } = parseArgs(process.argv.slice(2));
 
   const yptUrl = requireEnv('YPT_SUPABASE_URL');
   const yptKey = requireEnv('YPT_SUPABASE_SERVICE_ROLE_KEY');
@@ -142,6 +173,37 @@ async function main() {
     }
   }
 
+  // A session still being timed in YPT would land in LifeOS as "active" and never get its
+  // stop (and would block starting new sessions in LifeOS). Require it to be stopped first.
+  const activeSourceIds = findActiveSessionIds(source.sessions);
+  if (activeSourceIds.length > 0) {
+    const message = `YPT has ${activeSourceIds.length} session(s) still being timed (${activeSourceIds.join(', ')}). Stop it in YPT, then re-run.`;
+    if (execute) {
+      throw new Error(message);
+    }
+    console.error(`[migrate-ypt] WARNING: ${message}`);
+  }
+
+  // Rows migrated before but edited / stopped in YPT since then. ON CONFLICT DO NOTHING never
+  // touches them, so they need --update-existing (final sync before the cutover).
+  const changed = findChangedRowsByTable(source, targetBefore);
+  const changedCount = changed.categories.length + changed.spots.length + changed.sessions.length;
+  if (changedCount > 0) {
+    console.log(
+      `[migrate-ypt] Already-migrated rows that changed in YPT: categories=${changed.categories.length}, spots=${changed.spots.length}, sessions=${changed.sessions.length}`
+    );
+    for (const [table, rows] of Object.entries(changed)) {
+      for (const row of rows) {
+        console.log(`  - ${table} ${row.id}: ${row.fields.join(', ')}`);
+      }
+    }
+    if (execute && !updateExisting) {
+      throw new Error(
+        'Some migrated rows changed in YPT. Re-run with --update-existing to bring them up to date.'
+      );
+    }
+  }
+
   const settingsRows = source.settings.slice(0, 1).map((r) => transformSettingsRow(r, targetUserId));
   const categoryRows = source.categories.map((r) => transformCategoryRow(r, targetUserId));
   const spotRows = source.spots.map((r) => transformSpotRow(r, targetUserId));
@@ -149,8 +211,13 @@ async function main() {
 
   if (!execute) {
     console.log(
-      `[migrate-ypt] DRY-RUN summary: would migrate settings=${settingsRows.length}, categories=${categoryRows.length}, spots=${spotRows.length}, sessions=${sessionRows.length}`
+      `[migrate-ypt] DRY-RUN summary: would migrate settings=${settingsRows.length}, categories=${categoryRows.length}, spots=${spotRows.length}, sessions=${sessionRows.length} (existing IDs are skipped)`
     );
+    if (changedCount > 0) {
+      console.log(
+        `[migrate-ypt] DRY-RUN: ${changedCount} changed row(s) would be updated with --update-existing.`
+      );
+    }
     console.log('[migrate-ypt] Re-run with --execute to apply.');
     return;
   }
@@ -171,14 +238,28 @@ async function main() {
     );
   }
 
+  // Categories and spots first (sessions reference them); within each table insert new rows,
+  // then bring changed existing rows up to date.
   const catCount = await upsertIgnoreChunks(targetClient, 'study_categories', categoryRows, 'id');
   console.log(`[migrate-ypt] study_categories processed: ${catCount}`);
+  if (updateExisting && changed.categories.length > 0) {
+    const n = await applyChangedRows(targetClient, 'study_categories', changed.categories, targetUserId);
+    console.log(`[migrate-ypt] study_categories updated: ${n}`);
+  }
 
   const spotCount = await upsertIgnoreChunks(targetClient, 'study_spots', spotRows, 'id');
   console.log(`[migrate-ypt] study_spots processed: ${spotCount}`);
+  if (updateExisting && changed.spots.length > 0) {
+    const n = await applyChangedRows(targetClient, 'study_spots', changed.spots, targetUserId);
+    console.log(`[migrate-ypt] study_spots updated: ${n}`);
+  }
 
   const sessionCount = await upsertIgnoreChunks(targetClient, 'study_sessions', sessionRows, 'id');
   console.log(`[migrate-ypt] study_sessions processed: ${sessionCount}`);
+  if (updateExisting && changed.sessions.length > 0) {
+    const n = await applyChangedRows(targetClient, 'study_sessions', changed.sessions, targetUserId);
+    console.log(`[migrate-ypt] study_sessions updated: ${n}`);
+  }
 
   console.log('[migrate-ypt] Running post-migration verification...');
   const targetAfter = await loadLifeOsTargetDataset(targetClient, targetUserId);

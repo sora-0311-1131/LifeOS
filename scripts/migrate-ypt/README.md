@@ -5,7 +5,6 @@
 - **旧 `ypt-for-me` DB には一切書き込みません**（SELECT のみ）。
 - デフォルトは **ドライラン（`--execute` なし）** になっており、誤実行を防ぎます。
 - `ON CONFLICT (id) DO NOTHING`（`ignoreDuplicates: true`）で投入するため、何度再実行しても重複しません。
-- **本番 DB への実行前には、[`docs/operations.md`](../../docs/operations.md) §2 に従い手順を確認してください。**
 
 ---
 
@@ -24,42 +23,52 @@ export LIFEOS_TARGET_USER_ID="<your-lifeos-auth-user-uuid>"
 
 ---
 
-## 実行手順
+## 移行は 2 回に分けて行う
 
-### 1. バックアップ取得 ＋ ドライラン（書き込みなし）
+| 回 | タイミング | やること | YPT |
+| :--- | :--- | :--- | :--- |
+| **① 初回の移行** | 今（Phase 3 の前） | 過去ログを LifeOS にコピーして突合 | このあとも使い続ける |
+| **② 最後の同期** | Phase 3 完了後、LifeOS に切り替える日 | ① 以降に YPT で**増えた分と直した分**を取り込み、突合 → iOS ショートカットを切り替え | この日を境に使わない（アーカイブ） |
+
+- **① と ② の間は、LifeOS 側の移行済みデータを編集しないでください。** ② で YPT の内容に揃えるときに上書きされます（LifeOS で付けた `goal_id` / `project_id` / `task_id` だけは上書きしません）。
+- **どちらの回も、YPT で計測中のセッションがない状態で実行します。** 計測中のセッションがあると `--execute` は止まります（LifeOS 側で止まらないセッションになるのを防ぐため）。
+- 本番 DB への実行前には、[`docs/operations.md`](../../docs/operations.md) §2 に従い Claude Code と手順を確認してください。
+
+---
+
+## ① 初回の移行
 
 ```bash
+# バックアップ取得 + ドライラン（書き込みなし）
 node scripts/migrate-ypt/migrate.mjs --backup-out /tmp/ypt-backup.json
-```
 
-- 旧 DB の全 4 テーブルの件数・`duration_sec` 合計・最新セッション日時が表示されます。
-- `/tmp/ypt-backup.json` に全生データが保存されます（旧プロジェクトをアーカイブする際の保全バックアップとして安全な場所に保管してください）。
-- 移行先に別 UUID で同名のカテゴリ/スポットやアクティブセッション衝突がある場合はここで警告が出ます。
-
-### 2. 移行実行（冪等投入）
-
-```bash
+# 投入（完了後に自動で突合）
 node scripts/migrate-ypt/migrate.mjs --execute
 ```
 
-`study_settings` → `study_categories` → `study_spots` → `study_sessions` の順で投入され、完了後に自動で突合検証が走ります。
-
+- ドライランでは、旧 DB の件数・`duration_sec` 合計・最古 / 最新の `started_at` と、移行先との衝突（別 UUID の同名カテゴリ / スポット、計測中のセッション）が表示されます。
+- バックアップ JSON は、旧プロジェクトをアーカイブするときの保全用に安全な場所へ保管してください（位置情報を含みます）。
 - `study_settings` が既に存在し、旧設定で上書きしたい場合のみ `--update-settings` を付けます。
+- `study_settings` → `study_categories` → `study_spots` → `study_sessions` の順に `ON CONFLICT (id) DO NOTHING` で投入するので、何度実行しても重複しません。
 
-### 3. 突合検証（単体実行）
+## ② 最後の同期（切り替えの日）
+
+```bash
+# YPT の計測を止めてから
+node scripts/migrate-ypt/migrate.mjs --backup-out /tmp/ypt-backup-final.json   # ドライランで差分を確認
+node scripts/migrate-ypt/migrate.mjs --execute --update-existing
+node scripts/migrate-ypt/verify.mjs
+```
+
+- ドライランに「Already-migrated rows that changed in YPT」として、① 以降に YPT で編集・停止された行が表示されます。
+- **新しく増えた行**は `ON CONFLICT DO NOTHING` で追加され、**直された行**は `--update-existing` で YPT の内容に更新されます。直された行があるのに `--update-existing` を付けずに `--execute` すると、何も書き込まずに止まります。
+- `verify.mjs` が終了コード `0` を返したら、iOS ショートカットの送信先 URL と `Authorization: Bearer <新トークン>` を LifeOS に切り替え、NFC で Start / Stop を実機確認します。
+
+## 突合検証（単体実行・読み取りのみ）
 
 ```bash
 node scripts/migrate-ypt/verify.mjs
 ```
 
-- テーブル件数・`duration_sec` 合計・最古/最新 `started_at`・全 UUID の存在を突合し、完全一致なら終了コード `0` を返します。
-- 切替後に LifeOS 側で新規セッションが追加された状態で過去分の完全性を再確認したい場合は `--allow-superset` を付けます。
-
-### 4. 冪等性の確認 / 切替直前の最終差分同期
-
-iOS ショートカットを LifeOS へ切り替える直前（セッション未計測のタイミング）に、もう一度 `--execute` を実行すると、初回以降に旧 DB へ増えた差分だけが安全に取り込まれます：
-
-```bash
-node scripts/migrate-ypt/migrate.mjs --execute
-node scripts/migrate-ypt/verify.mjs
-```
+- テーブル件数・`duration_sec` 合計・最古 / 最新 `started_at`・全 UUID の存在に加え、**移行済みの行が YPT の内容と一致しているか**も確認し、すべて一致なら終了コード `0` を返します。
+- 切り替え後に LifeOS 側で新規セッションの追加や過去セッションの編集をした状態で、過去分の欠けがないかだけを確認したい場合は `--allow-superset` を付けます（件数・内容の完全一致は求めず、UUID の存在と `duration_sec` だけを確認します）。

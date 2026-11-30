@@ -5,7 +5,11 @@ import {
   compareDatasets,
   computeDatasetMetrics,
   detectMigrationConflicts,
+  findActiveSessionIds,
+  findChangedRows,
+  findChangedRowsByTable,
   findMissingIds,
+  SYNCED_FIELDS,
   transformCategoryRow,
   transformSessionRow,
   transformSettingsRow,
@@ -198,6 +202,103 @@ describe('YPT-for-me migration helpers', () => {
     expect(compareDatasets(baseDataset, superset).matched).toBe(false);
     expect(compareDatasets(baseDataset, superset, { allowTargetSuperset: true }).matched).toBe(
       true
+    );
+  });
+
+  it('finds sessions still being timed in YPT', () => {
+    expect(
+      findActiveSessionIds([
+        { id: 'done', ended_at: '2026-11-30T22:00:00.000Z' },
+        { id: 'running', ended_at: null },
+      ])
+    ).toEqual(['running']);
+    expect(findActiveSessionIds([])).toEqual([]);
+  });
+
+  it('detects rows stopped or edited in YPT after the initial migration', () => {
+    const migrated = {
+      id: 's1',
+      category_id: 'c1',
+      memo: null,
+      started_at: '2026-11-30T21:38:00+00:00',
+      ended_at: null,
+      duration_sec: null,
+      goal_id: 'goal-linked-in-lifeos',
+    };
+    const nowInYpt = {
+      id: 's1',
+      category_id: 'c1',
+      memo: '集中できた',
+      started_at: '2026-11-30T21:38:00.000Z', // same instant, different format
+      ended_at: '2026-11-30T22:38:00.000Z',
+      duration_sec: 3600,
+    };
+
+    const changed = findChangedRows([nowInYpt], [migrated], SYNCED_FIELDS.sessions);
+    expect(changed).toHaveLength(1);
+    expect(changed[0].fields.sort()).toEqual(['duration_sec', 'ended_at', 'memo']);
+    expect(changed[0].values).toEqual({
+      memo: '集中できた',
+      ended_at: '2026-11-30T22:38:00.000Z',
+      duration_sec: 3600,
+    });
+    // LifeOS-only links are never part of the update payload
+    expect(SYNCED_FIELDS.sessions).not.toContain('goal_id');
+    expect(SYNCED_FIELDS.sessions).not.toContain('project_id');
+    expect(SYNCED_FIELDS.sessions).not.toContain('task_id');
+
+    // Identical rows (and rows not migrated yet) are not reported
+    expect(findChangedRows([migrated], [migrated], SYNCED_FIELDS.sessions)).toEqual([]);
+    expect(findChangedRows([{ id: 'new' }], [migrated], SYNCED_FIELDS.sessions)).toEqual([]);
+
+    const byTable = findChangedRowsByTable(
+      {
+        categories: [{ id: 'c1', name: '英語', color: '#111111' }],
+        spots: [],
+        sessions: [nowInYpt],
+      },
+      {
+        categories: [{ id: 'c1', name: '英語', color: '#222222' }],
+        spots: [],
+        sessions: [migrated],
+      }
+    );
+    expect(byTable.categories.map((r) => r.fields)).toEqual([['color']]);
+    expect(byTable.sessions).toHaveLength(1);
+  });
+
+  it('fails exact verification when a migrated row changed in YPT, but tolerates LifeOS edits in superset mode', () => {
+    const source = {
+      settings: [],
+      categories: [],
+      spots: [],
+      sessions: [
+        {
+          id: 's1',
+          memo: 'YPT で編集',
+          started_at: '2026-11-25T00:00:00.000Z',
+          ended_at: '2026-11-25T01:00:00.000Z',
+          duration_sec: 3600,
+        },
+      ],
+    };
+    const target = {
+      ...source,
+      sessions: [{ ...source.sessions[0], memo: null }],
+    };
+
+    const exact = compareDatasets(source, target);
+    expect(exact.matched).toBe(false);
+    expect(exact.diffs.join('\n')).toContain('Changed sessions row s1');
+
+    expect(compareDatasets(source, target, { allowTargetSuperset: true }).matched).toBe(true);
+
+    const durationEdited = {
+      ...source,
+      sessions: [{ ...source.sessions[0], duration_sec: 1800 }],
+    };
+    expect(compareDatasets(source, durationEdited, { allowTargetSuperset: true }).matched).toBe(
+      false
     );
   });
 });
