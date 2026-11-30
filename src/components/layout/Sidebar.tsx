@@ -39,7 +39,7 @@ const NAVIGATION_ITEMS: NavItem[] = [
   { name: 'Periods', href: '/periods', icon: Clock },
   { name: 'Events', href: '/events', icon: Calendar },
   { name: 'Calendar', href: '/calendar', icon: Calendar, comingSoon: true },
-  { name: 'Study', href: '/study', icon: BookOpen, comingSoon: true },
+  { name: 'Study', href: '/study', icon: BookOpen },
   { name: 'Habits', href: '/habits', icon: RefreshCw, comingSoon: true },
   { name: 'Journal', href: '/journal', icon: Book, comingSoon: true },
   { name: 'Finance', href: '/finance', icon: Wallet, comingSoon: true },
