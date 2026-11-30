@@ -1,6 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   BarChart3,
   Clock,
@@ -34,6 +41,8 @@ const STUDY_TABS: Array<{
 ];
 
 const LT_MASK_STORAGE_KEY = 'lifeos_study_lt_mask';
+/** Realtime events arriving within this window (e.g. an offline sync batch) share one refetch. */
+const REALTIME_REFETCH_DEBOUNCE_MS = 400;
 const LT_MASK_CHANGE_EVENT = 'lifeos-study-lt-mask-change';
 
 function subscribeLtMask(callback: () => void) {
@@ -80,47 +89,43 @@ export default function StudyShell() {
     }
   };
 
-  const fetchDashboard = useCallback(async (signal?: AbortSignal) => {
+  // Only the latest dashboard request may update state: starting a new one aborts the previous,
+  // so a slower, older response can never overwrite newer data (e.g. show a stopped session as running).
+  const inFlightRef = useRef<AbortController | null>(null);
+
+  const fetchDashboard = useCallback(async () => {
+    inFlightRef.current?.abort();
+    const controller = new AbortController();
+    inFlightRef.current = controller;
+
     setIsRefreshing(true);
     try {
-      const res = await fetch('/api/study/dashboard', { cache: 'no-store', signal });
+      const res = await fetch('/api/study/dashboard', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
       const json = (await res.json()) as StudyDashboardResponse;
+      if (controller.signal.aborted) return;
       setDashboard(json);
       setError(null);
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
+      if ((err as Error).name === 'AbortError' || controller.signal.aborted) return;
       setError('Study データの読み込みに失敗しました。');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (inFlightRef.current === controller) {
+        inFlightRef.current = null;
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   // Initial load + refresh on browser tab visibility restore
   useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-
-    fetch('/api/study/dashboard', { cache: 'no-store', signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return (await res.json()) as StudyDashboardResponse;
-      })
-      .then((json) => {
-        if (!active) return;
-        setDashboard(json);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!active || (err as Error).name === 'AbortError') return;
-        setError('Study データの読み込みに失敗しました。');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+    const initialLoad = window.setTimeout(() => void fetchDashboard(), 0);
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -130,18 +135,37 @@ export default function StudyShell() {
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
-      active = false;
-      controller.abort();
+      window.clearTimeout(initialLoad);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      inFlightRef.current?.abort();
+      inFlightRef.current = null;
     };
   }, [fetchDashboard]);
 
-  // Authenticated Realtime subscription on public.study_sessions
+  // Authenticated Realtime subscription on public.study_sessions.
+  // Bursts of events (an offline sync can apply up to 100) are coalesced into one refetch.
+  const realtimeRefetchTimerRef = useRef<number | null>(null);
   const realtimeStatus = useStudyRealtime(
     useCallback(() => {
-      void fetchDashboard();
+      if (realtimeRefetchTimerRef.current !== null) {
+        window.clearTimeout(realtimeRefetchTimerRef.current);
+      }
+      realtimeRefetchTimerRef.current = window.setTimeout(() => {
+        realtimeRefetchTimerRef.current = null;
+        void fetchDashboard();
+      }, REALTIME_REFETCH_DEBOUNCE_MS);
     }, [fetchDashboard])
   );
+  useEffect(
+    () => () => {
+      if (realtimeRefetchTimerRef.current !== null) {
+        window.clearTimeout(realtimeRefetchTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const closeTimerModal = useCallback(() => setIsTimerModalOpen(false), []);
 
   // 1-second ticker while a session is active
   const activeStartedAt = dashboard?.active_session?.started_at ?? null;
@@ -377,7 +401,7 @@ export default function StudyShell() {
 
       <StudyTimerModal
         isOpen={isTimerModalOpen}
-        onClose={() => setIsTimerModalOpen(false)}
+        onClose={closeTimerModal}
         activeSession={dashboard?.active_session ?? null}
         elapsedSec={activeElapsedSec}
         todayTotalSec={liveTodayTotalSec}
