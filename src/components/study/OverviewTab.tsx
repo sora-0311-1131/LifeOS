@@ -46,6 +46,26 @@ interface OverviewTabProps {
   onSwitchTab: (tab: 'history' | 'manage') => void;
 }
 
+/** Parses an API response body without throwing on non-JSON error pages (e.g. a 500 HTML page). */
+async function readJson(res: Response): Promise<Record<string, unknown> | null> {
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function apiErrorMessage(
+  res: Response,
+  json: Record<string, unknown> | null,
+  fallback: string
+): string {
+  if (res.status === 401) {
+    return 'セッションの有効期限が切れました。ページを再読み込みするか、再ログインしてください。';
+  }
+  return typeof json?.error === 'string' && json.error ? json.error : `${fallback}（HTTP ${res.status}）`;
+}
+
 function WeatherBadge({
   weatherCode,
   temperatureC,
@@ -246,14 +266,14 @@ export default function OverviewTab({
           tag_id: 'web_manual',
         }),
       });
-      const json = await res.json();
+      const json = await readJson(res);
       if (!res.ok) {
-        setActionError(json?.error || '計測の開始に失敗しました。');
+        setActionError(apiErrorMessage(res, json, '計測の開始に失敗しました。'));
         return;
       }
 
       setMemo('');
-      setActionMessage(`計測を開始しました：${json.category_name ?? ''}`);
+      setActionMessage(`計測を開始しました：${String(json?.category_name ?? '')}`);
       await onRefresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : '計測の開始に失敗しました。');
@@ -271,14 +291,14 @@ export default function OverviewTab({
 
     try {
       const res = await fetch('/api/study/stop', { method: 'POST' });
-      const json = await res.json();
+      const json = await readJson(res);
       if (!res.ok) {
-        setActionError(json?.error || '計測の停止に失敗しました。');
+        setActionError(apiErrorMessage(res, json, '計測の停止に失敗しました。'));
         return;
       }
 
       setActionMessage(
-        `お疲れ様！${json.category_name ?? ''}を${json.duration_min ?? 0}分集中しました`
+        `お疲れ様！${String(json?.category_name ?? '')}を${Number(json?.duration_min ?? 0)}分集中しました`
       );
       await onRefresh();
     } catch (err) {
