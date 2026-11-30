@@ -1,17 +1,28 @@
 # 現在地と残タスク
 
 > 進捗はこのファイルだけで管理します。PR をマージしたとき・本番 DB に適用したとき・残タスクが増減したときは、その作業の PR の中でここを更新してください。
-> 最終更新: 2026-11-30（Step 8 完了時点）
+> 最終更新: 2026-11-30（Step 9 完了・過去ログの初回移行済み）
 
 ---
 
 ## 1. 次にやること
 
-**Step 9：既存 YPT データの移行スクリプトと突合検証ツール**
+**Step 10：`/study` シェル・Sidebar 有効化・LT マスク・Realtime 購読**（Phase 3 の開始）
 
-- ブランチ名：`feat/study-09-data-migration-script`（最新の `main` から切る）
-- スコープ・検証項目：[`study/workflow.md`](./study/workflow.md) の Step 9、移行の方針と手順：[`study/design.md`](./study/design.md) §6
-- **本番 DB にデータを入れる Step です。** スクリプトの PR とは別に、本番での実行は Claude Code（Supabase MCP）と手順を確認しながら行ってください（[`operations.md`](./operations.md) §2）。
+- ブランチ名：`feat/study-10-study-shell-realtime`（最新の `main` から切る）
+- スコープ・検証項目：[`study/workflow.md`](./study/workflow.md) の Step 10
+- 本番 DB には YPT の過去ログ（2026-11-30 時点）が入っているので、画面の確認に使える。**ただし移行済みの行は編集しないこと**（下の「YPT からの切り替え」参照）。
+
+### YPT からの切り替え（Phase 3 完了後）
+
+- **2026-11-30 に過去ログの初回移行を実施済み**（設定 1・カテゴリ 5・スポット 5・セッション 24 件、全項目のハッシュまで YPT と一致を確認）。移行先ユーザーは `36308b2c-…`（メインアカウント）。
+- **それまでは YPT（`ypt-for-me`）を使い続ける。** LifeOS 側の移行済みデータは編集しない（最後の同期で YPT の内容に揃えるときに上書きされる。`goal_id` / `project_id` / `task_id` だけは上書きしない）。
+- **切り替えの日にやること**（手順の詳細は [`scripts/migrate-ypt/README.md`](../scripts/migrate-ypt/README.md) の「② 最後の同期」）：
+  1. YPT の計測を止める
+  2. 最後の同期：増えた分を追加し、直された分は `--update-existing` で YPT に揃える（Claude Code が Supabase MCP で実行してもよい）
+  3. 突合（`verify.mjs`）で完全一致を確認
+  4. iOS ショートカットの送信先を LifeOS の本番 URL に、`Authorization: Bearer` を `/settings` で発行したトークンに変更し、NFC で Start / Stop を実機確認
+  5. 以後 YPT には書き込まない。数日問題がなければ YPT をアーカイブ（設計書 §6）
 
 ---
 
@@ -30,8 +41,10 @@
 | | 7 | 打刻・同期 API（status / start / stop / toggle / sync） | ✅ PR #37 |
 | | （追加） | 計画系テーブルの `anon` ポリシー・権限削除 | ✅ PR #38、本番 DB 適用済み（2026-11-28） |
 | | 8 | ダッシュボード・分析・管理 CRUD API | ✅ PR #40 |
-| | **9** | **既存 YPT データ移行スクリプト & 突合検証** | ⏭ **次** |
-| 3. `/study` UI & トップ統合 | 10〜14 | `/study` 全タブ・トップの「Study Today」カード | 未着手 |
+| | 9 | 既存 YPT データ移行スクリプト & 突合検証 | ✅ PR #42、過去ログの初回移行済み（2026-11-30） |
+| 3. `/study` UI & トップ統合 | **10** | **`/study` シェル・Sidebar・LT マスク・Realtime** | ⏭ **次** |
+| | 11〜14 | Overview / History / Analytics / Manage タブ・トップの「Study Today」カード | 未着手 |
+| （切り替え） | — | YPT からの最後の同期と iOS ショートカットの切り替え | Phase 3 完了後 |
 | 4. Plan × Actual 連携 | 15〜16 | Tasks / Projects からの計測・別集計 | 未着手 |
 
 ---
