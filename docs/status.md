@@ -1,17 +1,18 @@
 # 現在地と残タスク
 
 > 進捗はこのファイルだけで管理します。PR をマージしたとき・本番 DB に適用したとき・残タスクが増減したときは、その作業の PR の中でここを更新してください。
-> 最終更新: 2026-12-01（Step 10 完了）
+> 最終更新: 2026-12-01（Step 11 完了）
 
 ---
 
 ## 1. 次にやること
 
-**Step 11：`/study` Overview タブ実装**
+**Step 12：`/study` History タブ実装**
 
-- ブランチ名：`feat/study-11-study-overview-tab`（最新の `main` から切る）
-- スコープ・検証項目：[`study/workflow.md`](./study/workflow.md) の Step 11
-- **Realtime の実機確認がまだ。** Step 10 で `/study` のバッジ（Live / Offline）と自動再取得を入れたが、ログインしたブラウザでの確認は未実施。Step 11 の画面から Start / Stop したときに、別タブの `/study` が自動で切り替わることを確認する。
+- ブランチ名：`feat/study-12-study-history-tab`（最新の `main` から切る）
+- スコープ・検証項目：[`study/workflow.md`](./study/workflow.md) の Step 12
+- **Realtime / Start・Stop の実機確認がまだ。** Overview タブ（Step 11）から Start / Stop し、別タブの `/study` が再読み込みなしで切り替わること、計測中にリロードしても表示が続くことを確認する。
+- **切り替え前（Phase 3 の間）に LifeOS で作ったセッションは、確認後に削除する。** YPT と二重記録になり、切り替えの日の突合（完全一致）が合わなくなるため。
 - 本番 DB には YPT の過去ログ（2026-11-30 時点）が入っているので、画面の確認に使える。**ただし移行済みの行は編集しないこと**（下の「YPT からの切り替え」参照）。
 
 ### YPT からの切り替え（Phase 3 完了後）
@@ -43,9 +44,10 @@
 | | （追加） | 計画系テーブルの `anon` ポリシー・権限削除 | ✅ PR #38、本番 DB 適用済み（2026-11-28） |
 | | 8 | ダッシュボード・分析・管理 CRUD API | ✅ PR #40 |
 | | 9 | 既存 YPT データ移行スクリプト & 突合検証 | ✅ PR #42、過去ログの初回移行済み（2026-11-30） |
-| 3. `/study` UI & トップ統合 | 10 | `/study` シェル・Sidebar・LT マスク・Realtime | ✅ PR #44（Realtime の実機確認は Step 11 で） |
-| | **11** | **Overview タブ** | ⏭ **次** |
-| | 12〜14 | History / Analytics / Manage タブ・トップの「Study Today」カード | 未着手 |
+| 3. `/study` UI & トップ統合 | 10 | `/study` シェル・Sidebar・LT マスク・Realtime | ✅ PR #44（Realtime の実機確認は未実施） |
+| | 11 | Overview タブ（タイマー・KPI・科目別内訳・手動 Start / Stop） | ✅ PR #45 |
+| | **12** | **History タブ** | ⏭ **次** |
+| | 13〜14 | Analytics / Manage タブ・トップの「Study Today」カード | 未着手 |
 | （切り替え） | — | YPT からの最後の同期と iOS ショートカットの切り替え | Phase 3 完了後 |
 | 4. Plan × Actual 連携 | 15〜16 | Tasks / Projects からの計測・別集計 | 未着手 |
 

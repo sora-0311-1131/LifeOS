@@ -22,9 +22,13 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useStudyRealtime } from '@/hooks/useStudyRealtime';
-import type { StudyDashboardResponse } from '@/lib/study/dashboard-service';
-import { formatDurationHm, formatDurationHms } from '@/lib/study/format';
-import { getLogicalDayBoundsUtc, getOverlapSeconds } from '@/lib/study/time';
+import type {
+  CategoryBreakdownItem,
+  StudyDashboardResponse,
+} from '@/lib/study/dashboard-service';
+import { formatDurationHms } from '@/lib/study/format';
+import { addDaysToYmd, getLogicalDayBoundsUtc, getOverlapSeconds } from '@/lib/study/time';
+import OverviewTab from './OverviewTab';
 import StudyTimerModal from './StudyTimerModal';
 
 export type StudyTabKey = 'overview' | 'history' | 'analytics' | 'manage';
@@ -182,24 +186,70 @@ export default function StudyShell() {
     return Math.max(0, Math.floor((nowMs - startMs) / 1000));
   }, [activeStartedAt, nowMs]);
 
-  const liveTodayTotalSec = useMemo(() => {
-    if (!dashboard) return 0;
-    const base = dashboard.today.completed_sec;
-    if (!dashboard.active_session) return base;
+  const { activeTodaySec, activeWeekSec } = useMemo(() => {
+    if (!dashboard?.active_session) {
+      return { activeTodaySec: 0, activeWeekSec: 0 };
+    }
     const startMs = new Date(dashboard.active_session.started_at).getTime();
-    if (Number.isNaN(startMs) || nowMs <= startMs) return base;
-    const bounds = getLogicalDayBoundsUtc(
-      dashboard.today.logical_date,
-      dashboard.settings.day_boundary_hour
-    );
-    const overlap = getOverlapSeconds(
-      startMs,
-      nowMs,
-      new Date(bounds.startIso).getTime(),
-      new Date(bounds.endIso).getTime()
-    );
-    return base + overlap;
+    if (Number.isNaN(startMs) || nowMs <= startMs) {
+      return { activeTodaySec: 0, activeWeekSec: 0 };
+    }
+    const boundary = dashboard.settings.day_boundary_hour;
+    const todayBounds = getLogicalDayBoundsUtc(dashboard.today.logical_date, boundary);
+    const weekStartYmd = addDaysToYmd(dashboard.today.logical_date, -6);
+    const weekStartBounds = getLogicalDayBoundsUtc(weekStartYmd, boundary);
+
+    const todayStartMs = new Date(todayBounds.startIso).getTime();
+    const todayEndMs = new Date(todayBounds.endIso).getTime();
+    const weekStartMs = new Date(weekStartBounds.startIso).getTime();
+
+    return {
+      activeTodaySec: getOverlapSeconds(startMs, nowMs, todayStartMs, todayEndMs),
+      activeWeekSec: getOverlapSeconds(startMs, nowMs, weekStartMs, todayEndMs),
+    };
   }, [dashboard, nowMs]);
+
+  const liveTodayTotalSec = (dashboard?.today.completed_sec ?? 0) + activeTodaySec;
+  const liveWeekTotalSec = (dashboard?.week.completed_sec ?? 0) + activeWeekSec;
+
+  const mergeActiveCategory = useCallback(
+    (baseItems: CategoryBreakdownItem[], extraSec: number): CategoryBreakdownItem[] => {
+      const merged = baseItems.map((item) => ({ ...item }));
+      if (dashboard?.active_session && extraSec > 0) {
+        const existing = merged.find(
+          (c) => c.category_id === dashboard.active_session!.category_id
+        );
+        if (existing) {
+          existing.total_sec += extraSec;
+        } else {
+          merged.push({
+            category_id: dashboard.active_session.category_id,
+            name: dashboard.active_session.category_name,
+            color: dashboard.active_session.category_color,
+            total_sec: extraSec,
+          });
+        }
+        merged.sort((a, b) => b.total_sec - a.total_sec);
+      }
+      return merged;
+    },
+    [dashboard]
+  );
+
+  const liveTodayCategories = useMemo(
+    () => (dashboard ? mergeActiveCategory(dashboard.today.categories, activeTodaySec) : []),
+    [dashboard, mergeActiveCategory, activeTodaySec]
+  );
+
+  const liveWeekCategories = useMemo(
+    () => (dashboard ? mergeActiveCategory(dashboard.week.categories, activeWeekSec) : []),
+    [dashboard, mergeActiveCategory, activeWeekSec]
+  );
+
+  const openTimerModal = useCallback(() => {
+    setNowMs(Date.now());
+    setIsTimerModalOpen(true);
+  }, []);
 
   return (
     <main className="p-4 sm:p-8 lg:p-10">
@@ -323,50 +373,30 @@ export default function StudyShell() {
           </div>
         )}
 
-        {/* Tab Body (Placeholder views replaced in Steps 11-14) */}
+        {/* Tab Body */}
         {isLoading ? (
           <div className="py-20 flex justify-center text-neutral-400">
             <Loader2 className="w-7 h-7 animate-spin" />
           </div>
+        ) : activeTab === 'overview' && dashboard ? (
+          <OverviewTab
+            dashboard={dashboard}
+            elapsedSec={activeElapsedSec}
+            liveTodayTotalSec={liveTodayTotalSec}
+            liveWeekTotalSec={liveWeekTotalSec}
+            liveTodayCategories={liveTodayCategories}
+            liveWeekCategories={liveWeekCategories}
+            ltMasked={ltMasked}
+            onOpenTimerModal={openTimerModal}
+            onRefresh={fetchDashboard}
+            onSwitchTab={setActiveTab}
+          />
         ) : (
           <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
             {activeTab === 'overview' && (
-              <>
-                <div className="flex items-center justify-between gap-4">
-                  <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Overview</h2>
-                  <span className="text-xs text-neutral-400">
-                    Step 11 でタイマー・KPI・手動 Start/Stop を本実装
-                  </span>
-                </div>
-                {dashboard && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <p className="text-xs text-neutral-500">今日の累計</p>
-                      <p className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
-                        {formatDurationHm(liveTodayTotalSec)}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <p className="text-xs text-neutral-500">今週の累計</p>
-                      <p className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
-                        {formatDurationHm(dashboard.week.completed_sec)}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <p className="text-xs text-neutral-500">Streak</p>
-                      <p className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
-                        {dashboard.streak_days} 日
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <p className="text-xs text-neutral-500">取得済み履歴</p>
-                      <p className="text-xl font-bold text-neutral-900 dark:text-white mt-1">
-                        {dashboard.recent_sessions.length} 件
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </>
+              <p className="text-sm text-neutral-500">
+                Study データを読み込めませんでした。右上の更新ボタンから再試行してください。
+              </p>
             )}
 
             {activeTab === 'history' && (
