@@ -166,6 +166,21 @@
 - 全サービス関数に `userId: string` を明示的に渡す設計へ変更。
 - LifeOS に Vitest を導入し、YPT の単体テスト群をそのまま引き継いで回帰を防ぐ。
 
+### 4.5 実装上の注意（API・ロジック共通）
+- **API トークン（`api_tokens`）**
+  - 発行（INSERT）と、Bearer 照合時の `last_used_at` 更新は Service Role のクライアントで行う。通常のサーバークライアントで INSERT すると `permission denied` になる。
+  - `authenticated` は `token_hash` を SELECT できないので、`select('*')` はエラーになる。列を明示する（`id, name, token_prefix, scopes, last_used_at, revoked_at, created_at`、型は `ApiTokenSummary`）。
+  - 失効は行の削除で行う（`authenticated` に許可しているのは DELETE だけ）。`revoked_at` で記録を残したくなったら Service Role で UPDATE する。
+- **他ユーザーの ID の参照**：RLS は `user_id` しか見ないため、`category_id` / `spot_id` / `goal_id` / `project_id` / `task_id` に他ユーザーの行の ID を入れても INSERT / UPDATE が通ってしまう。**参照先が同じユーザーのものか必ず API 側で確認する**（`verifyPlanEntityOwnership` / `resolveCategory` など）。
+- **進行中のセッションは 1 ユーザー 1 つまで**：`study_sessions_single_active_idx` で保証。2 つ目の開始はユニーク制約違反（`23505`）になるので 409 に変換する。
+- **二重送信の防止**：`(user_id, start_event_id)` と `(user_id, stop_event_id)` がユニーク。再送は `23505` を「処理済み」として扱える。セッションを再開するときは `stop_event_id` も消す。
+- **カテゴリの削除**：セッションから参照されているカテゴリは DB が削除を拒否する（`23503`）。409 を返し、UI ではアーカイブ（`is_archived`）を案内する。
+- **`study_settings.univ_periods`**：jsonb で DB 側は形を検証しない。読み込むときに `parseUnivPeriodsOrDefault()` で検証する。デフォルト値は SQL と `DEFAULT_UNIV_PERIODS`（TS）の二重管理なので、変えるときは両方を直す。
+- **`duration_sec`**：`ended_at - started_at` との整合性を DB はチェックしない。サーバー側で計算する。
+- **クライアントが送る時刻（`occurred_at`）**：サーバー時刻より 10 分以上未来の値は start / stop で 400 にする（未来の開始時刻は止められないセッションを生む）。オフライン同期では受け付けてサーバー時刻で処理し、順番だけクライアントの時刻を使う。
+- **入力値の上限**：一覧・集計系のクエリパラメータ（`limit` / `days` / `offset` など）は Route Handler で整数化して範囲を制限する。
+- **Realtime の DELETE イベント**：主キーしか含まれない（`replica identity` がデフォルト）。クライアントでは `id` で該当の行を消す。
+
 ---
 
 ## 5. UI / 情報設計
@@ -218,9 +233,4 @@
 
 ## 7. 実装フェーズ（ロードマップ）
 
-| Phase | スコープ | 完了条件 |
-| :--- | :--- | :--- |
-| **Phase 1：DB & 認証基盤** | `api_tokens` + `study_*` マイグレーション、`/settings` のトークン発行/失効 UI、`middleware.ts` 例外設定、`resolveStudyAuth` | `/settings` でトークンを発行・失効でき、Bearer 認証が通る |
-| **Phase 2：Study API & ロジック移植** | `src/lib/study/*` + Vitest テスト移植、`/api/study/*` 全ルート実装、既存データ移行スクリプト作成＆テスト移行 | Vitest 全パス、NFC ショートカットから LifeOS に打刻できる |
-| **Phase 3：`/study` UI & トップ統合** | `/study`（Overview / History / Analytics / Manage + LT マスク）、トップ `/` の「Study Today」カード、サイドバー有効化 | 旧 YPT の全機能が LifeOS 内で完結し、旧アプリを閉じられる |
-| **Phase 4：Plan × Actual クロス連携** | Task / Project からのタイマー起動、History での事後紐付け、Period / Goal / Project 別学習時間集計 | LifeOS の計画と Study の実績が双方向に繋がる |
+Phase と Step の分け方・各 Step のスコープは [`workflow.md`](./workflow.md)、進捗は [`../status.md`](../status.md) を参照（ここには重複して書かない）。

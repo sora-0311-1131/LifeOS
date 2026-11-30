@@ -1,0 +1,82 @@
+# 運用ルール（本番 DB・マイグレーション・環境・開発フロー）
+
+> ずっと守るルールをまとめたファイルです。一時的な状況や進捗は [`status.md`](./status.md) に書きます。
+> `AGENTS.md` §3・§4 の恒久ルール（Git / PR、Supabase / セキュリティ）の詳細版です。両方に同じ内容を書かず、`AGENTS.md` には要点だけを置きます。
+
+---
+
+## 1. 本番 DB の状態
+
+- 本番の Supabase プロジェクトは **`LifeOS`（ref: `yrrtrgedefzlkeqfcjyj`）**。同じ組織の `ypt-for-me` は移行元なので触らない。
+- `public` のテーブルはすべて RLS が有効で、ポリシーの条件は `(select auth.uid()) = user_id`。**`anon`（ログインしていない状態）には、どのテーブルにも権限もポリシーもない。**
+
+| テーブル | `authenticated`（ログインユーザー）に許可していること | 備考 |
+| :--- | :--- | :--- |
+| `goals` / `non_goals` / `periods` / `projects` / `tasks` / `events` | 自分の行に対して全操作 | 計画系。2026-11-28 に `anon` のポリシー・権限を削除済み |
+| `api_tokens` | **SELECT（`token_hash` 以外の列のみ）と DELETE だけ** | INSERT と UPDATE は `service_role` のみ |
+| `study_settings` | 自分の行に対して全操作 | `updated_at` はトリガーで自動更新 |
+| `study_categories` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
+| `study_spots` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
+| `study_sessions` | 自分の行に対して全操作 | Realtime publication に追加済み。`goal_id` / `project_id` / `task_id` の外部キーは `ON DELETE SET NULL` |
+
+---
+
+## 2. DB マイグレーションの運用
+
+- マイグレーションファイルは `supabase/migrations/` に置く。**本番への適用は Claude Code が Supabase MCP（`apply_migration`）で行う**か、SQL Editor から手動で行う。
+- **`supabase db push` は使わない。** リポジトリのファイル名と Supabase 側の履歴のバージョン番号が一致していないため、同じマイグレーションを二重に適用しようとする。
+
+  | リポジトリのファイル | Supabase 側の履歴 |
+  | :--- | :--- |
+  | `20261127134700_create_study_and_api_tokens.sql` | `20261127062008` |
+  | `20261127153000_revoke_rls_auto_enable_execute.sql` | `20261127062137` |
+  | `20261127170000_drop_anon_policies_on_planning_tables.sql` | `20261128135903` |
+
+  `20261008133300_create_events.sql` と `add_rls_policies.sql` は、履歴に残らない形で手動適用されたもの。新しく適用したら、この表に 1 行足す。
+- 本番には `ensure_rls` というイベントトリガーがあり、`public` に作ったテーブルは **RLS が自動で有効になる**。ポリシーを書き忘れると誰も読み書きできないテーブルになる。
+- Supabase は新しいテーブルに `anon` の全権限を自動で付ける。新しいテーブルを作るときは **`revoke all on table ... from anon;` を明示**し、`anon` 向けのポリシーは作らない（`20261127134700_create_study_and_api_tokens.sql` が手本）。
+- 本番のデータを書き換える作業（移行スクリプトの実行など）も、マイグレーションと同じく Claude Code と手順を確認してから行う。
+
+---
+
+## 3. 秘密情報・Service Role
+
+- `SUPABASE_SERVICE_ROLE_KEY` に **`NEXT_PUBLIC_` を絶対に付けない**（付けるとブラウザに漏れる）。新しい API キー方式では Secret key（`sb_secret_...`）がこれにあたる。
+- Service Role のクライアント（`src/utils/supabase/admin.ts`）は先頭に `import 'server-only'` を書き、クライアントコンポーネントから読み込めないようにする。
+- Service Role は RLS を無視するので、使う場所では**必ず `.eq('user_id', userId)` で絞り込む**。Study API では `getStudySupabaseClient(auth)` を使い、Bearer トークンのときだけ Service Role、Cookie のときは RLS が効く通常のクライアントにする。
+
+---
+
+## 4. 環境（Vercel・ローカル）
+
+- **環境変数**：`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` は、Vercel の Production と Preview の両方に設定済み。ローカルは `.env.local`（ひな形は `.env.example`）。
+- **Preview は本番と同じ Supabase（`LifeOS`）に繋がる。** Preview で作ったテストデータは確認後に削除する。
+- **Preview でのログイン**：パスキーはドメインに紐づくので Preview では使えない。メールのログインリンクを使う（Supabase の Redirect URLs に `https://lifeos-*-sora0311.vercel.app/**` を追加済み）。
+- **`NEXT_PUBLIC_` で始まる変数はビルド時に埋め込まれる。** Vercel で変えたら Redeploy が必要。
+
+---
+
+## 5. 開発フロー（Antigravity と Claude Code の使い分け）
+
+```mermaid
+flowchart LR
+  A["Antigravity で実装<br/>（lint・test・build を通す）"] --> B["PR を作成"]
+  B --> C["GitHub の自動レビュー<br/>（claude-review）"]
+  C --> D["Claude Code が PR をレビュー<br/>（必要なら同じブランチに修正コミット）"]
+  D --> E{"ユーザーがマージを指示"}
+  E --> F["マージ → docs/status.md を更新"]
+```
+
+- **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`。
+- **PR 作成前のチェック**：`npm run lint` / `npm test`（Vitest）/ `npm run build` が通ること。
+- **PR の説明**には「変更内容」「確認手順」「設計書との対応箇所」を書く。
+- **自動レビュー**：PR の作成時と push のたびに `.github/workflows/claude-code-review.yml` が動く。PR のコメントに `@claude 〜して` と書くと `.github/workflows/claude.yml` が対応する。
+- **マージ**：ユーザーの明示的な指示があるときだけ。マージ後は `docs/status.md` を更新する。マージ済みブランチは削除する（Claude Code のクラウドセッションからはブランチを削除できないので、GitHub の「Automatically delete head branches」をオンにするか手動で消す）。
+
+---
+
+## 6. その他
+
+- **Next.js 16**：学習データとは API が違う箇所がある。実装の前に `node_modules/next/dist/docs/` を確認する（middleware の書き方も含む）。
+- **リポジトリ名**：旧名 `Personal-Dashboard` から **`LifeOS`** に変わった。`origin` は `https://github.com/sora-0311-1131/LifeOS.git`。
+- **祝日判定（`src/lib/study/time.ts`）**：2020 年以降のみ対応（Study の利用開始は 2026 年なので移行データも範囲内）。祝日法が改正されたら `getJapaneseHolidaysForYear()` とテストを更新する。
