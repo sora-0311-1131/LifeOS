@@ -14,17 +14,27 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 > `CLAUDE.md` は `@AGENTS.md` でこのファイルを参照しているため、Antigravity / Claude Code 共通の恒久ルールはここに集約する。
 
-## 1. 作業開始前に読むドキュメント
+## 1. ドキュメント（`docs/`）の参照と更新
 
-- `docs/handoff-for-antigravity.md` — 現在の進捗・DB の実状態・直近の注意点（最重要）
-- `docs/study-integration-design.md` — Study 統合の設計方針・DB スキーマ・API / UI 仕様
-- `docs/study-integration-workflow.md` — ステップ別のブランチ名・実装スコープ・検証項目
+`docs/` は全エージェント共通の「唯一の正」です。会話の記憶や推測より `docs/` を優先してください。
+
+- **作業を始める前に必ず読む**（読む順番と役割は [`docs/README.md`](docs/README.md)）
+  - `docs/status.md` — 現在地・次にやること・残タスク（最重要）
+  - `docs/operations.md` — 本番 DB・マイグレーション・環境・開発フローのルール
+  - `docs/study/design.md` — Study 統合の設計（DB スキーマ・API / UI 仕様・実装上の注意）
+  - `docs/study/workflow.md` — Step ごとのブランチ名・実装スコープ・検証項目
+- **作業中も、判断に迷ったら逐一 `docs/` を参照する。** 推測で進めず、該当箇所を読み直す。
+- **状況が変わったら、その作業の中で `docs/` を更新する。** 後回しにしない。
+  - PR のマージ・本番 DB への適用・残タスクの追加 / 完了 → `docs/status.md`
+  - 運用・環境・役割分担の変更 → `docs/operations.md`
+  - 設計や仕様の変更（実装と設計書が食い違ったとき）→ `docs/study/design.md`
+- 進捗は `docs/status.md` だけに書く（他のファイルにチェック欄などを作らない）。
 
 ## 2. 役割分担（現在の運用）
 
 - **Antigravity**: 基本の実装、ローカル検証（型チェック / lint / test / build）、PR 作成
-- **Claude（GitHub 上 + ローカル）**: PR レビュー（`Claude Code Review` / `@claude`）、指摘の修正、マージ（ユーザーの明示的な指示があるときのみ）、および必要に応じた実装・引き継ぎメモ更新
-- 役割分担や運用を変更する場合は、本ファイルまたは `docs/handoff-for-antigravity.md` を更新して共有する。
+- **Claude（GitHub 上 + ローカル）**: PR レビュー（`Claude Code Review` / `@claude`）、指摘の修正、マージ（ユーザーの明示的な指示があるときのみ）、必要に応じた実装、および `docs/` の更新
+- 役割分担や運用を変更する場合は、本ファイルまたは `docs/operations.md` を更新して共有する。
 
 ## 3. Git / PR ルール
 

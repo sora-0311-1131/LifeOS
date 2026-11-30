@@ -1,6 +1,6 @@
 # YPT-for-me → LifeOS 統合ワークフロー
 
-[study-integration-design.md](./study-integration-design.md) の設計方針に基づき、**1ステップ = 1ブランチ = 1 PR** で段階的に統合を進めるための細分化ワークフローです。
+[`design.md`](./design.md) の設計方針に基づき、**1ステップ = 1ブランチ = 1 PR** で段階的に統合を進めるための細分化ワークフローです。
 
 - **移行元リポジトリ（YPT-for-me）**:
   - ローカル: `/home/sora0311/dev/YPT-for-me`
@@ -19,7 +19,7 @@ flowchart LR
   C --> D["4. レビュー & 動作確認"]
   D -- 修正あり --> E["5. 同一ブランチで修正 & 再Push"]
   E --> D
-  D -- 承認 --> F["6. mainへマージ & 次Stepへ"]
+  D -- 承認 --> F["6. mainへマージ & docs/status.md 更新 & 次Stepへ"]
 ```
 
 - **ブランチ命名規則**: `feat/study-XX-<slug>`（例: `feat/study-01-db-migration`）
@@ -28,18 +28,21 @@ flowchart LR
   - `npm run lint` / `npm run build` が通ること
   - Step 5 以降は `npm test`（Vitest）が全パスすること
   - PR 説明に「変更内容」「確認手順」「設計書との対応箇所」を記載すること
+- **ドキュメントの更新**: 実装で設計や運用が変わったら、同じ PR で `docs/` も直す（進捗は `docs/status.md`、詳しいルールは [`../operations.md`](../operations.md) §5）
 
 ---
 
 ## 全体ロードマップ（全 17 ステップ）
 
-| Phase | Steps | ゴール | 進捗 |
-| :--- | :--- | :--- | :---: |
-| **準備** | Step 0 | 設計書・ワークフローを `main` に取り込みベースラインを整理 | [ ] |
-| **Phase 1：DB & 認証基盤** | Step 1 〜 4 | テーブル・RLS 構築、Bearer / Cookie 2レーン認証、`/settings` での API トークン発行・失効 | [ ] |
-| **Phase 2：ロジック・API・移行** | Step 5 〜 9 | Vitest 導入、ロジック＆API 完全移植、NFC 打刻疎通、既存データ移行スクリプト | [ ] |
-| **Phase 3：`/study` UI & トップ統合** | Step 10 〜 14 | `/study` 全4タブ＋LT マスク＋Realtime 同期、トップ `/` の「Study Today」カード、サイドバー有効化 | [ ] |
-| **Phase 4：Plan × Actual 連携** | Step 15 〜 16 | Tasks / Projects からのワンクリック計測＆累計時間表示、Period / Goal / Project 別集計 | [ ] |
+進捗はここでは管理しません。どこまで終わったかは [`../status.md`](../status.md) を見てください。
+
+| Phase | Steps | ゴール |
+| :--- | :--- | :--- |
+| **準備** | Step 0 | 設計書・ワークフローを `main` に取り込みベースラインを整理 |
+| **Phase 1：DB & 認証基盤** | Step 1 〜 4 | テーブル・RLS 構築、Bearer / Cookie 2レーン認証、`/settings` での API トークン発行・失効 |
+| **Phase 2：ロジック・API・移行** | Step 5 〜 9 | Vitest 導入、ロジック＆API 完全移植、NFC 打刻疎通、既存データ移行スクリプト |
+| **Phase 3：`/study` UI & トップ統合** | Step 10 〜 14 | `/study` 全4タブ＋LT マスク＋Realtime 同期、トップ `/` の「Study Today」カード、サイドバー有効化 |
+| **Phase 4：Plan × Actual 連携** | Step 15 〜 16 | Tasks / Projects からのワンクリック計測＆累計時間表示、Period / Goal / Project 別集計 |
 
 ---
 
@@ -50,7 +53,7 @@ flowchart LR
 #### Step 0: 設計ドキュメント・ワークフローのコミット
 - **ブランチ**: `docs/study-integration-docs`
 - **内容**:
-  - `docs/study-integration-design.md` と `docs/study-integration-workflow.md` をコミット。
+  - `docs/study-integration-design.md` と `docs/study-integration-workflow.md` をコミット（現在は `docs/study/design.md` と `docs/study/workflow.md` に移動）。
 - **完了条件**: `main` の作業ツリーがクリーンな状態で Phase 1 に入れる。
 
 ---
