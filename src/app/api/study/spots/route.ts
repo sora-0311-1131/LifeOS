@@ -256,6 +256,25 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     );
   }
 
+  // Keep history consistent on rename: sessions linked to this spot show (and filter by)
+  // `location_label`, so move them to the new name too.
+  if (typeof updates.name === 'string') {
+    const { error: relabelError } = await supabase
+      .from('study_sessions')
+      .update({ location_label: updates.name })
+      .eq('user_id', auth.userId)
+      .eq('spot_id', id);
+    if (relabelError) {
+      return NextResponse.json(
+        {
+          error: 'Spot was renamed, but updating linked session labels failed. Retry the rename.',
+          spot: data,
+        },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+  }
+
   return NextResponse.json({ spot: data }, { status: 200, headers: NO_STORE_HEADERS });
 }
 

@@ -22,6 +22,12 @@ interface RouteContext {
  * against historical sessions with recorded coordinates or Wi-Fi SSIDs.
  * Defaults to unregistered sessions (`spot_id IS NULL`); pass `{ "include_all": true }`
  * to re-evaluate all sessions.
+ *
+ * - A session that matches a spot gets that spot's id and name.
+ * - A session that matches nothing is left untouched if it has no spot (so labels kept from a
+ *   deleted spot or set by hand are not wiped to "Other"); a session that pointed at a spot but
+ *   no longer matches any (only reachable with `include_all`) is reset to unregistered / "Other".
+ * - Changes are written in batches grouped by target spot to keep the number of queries low.
  */
 export async function POST(request: Request, context: RouteContext): Promise<NextResponse> {
   const auth = await resolveStudyAuth(request, { requiredScope: 'study:write' });
@@ -85,10 +91,13 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
   }
 
   const PAGE_SIZE = 500;
+  const UPDATE_CHUNK_SIZE = 200;
   let lastId: string | null = null;
   let evaluatedCount = 0;
   let updatedCount = 0;
   const failedSessionIds: string[] = [];
+  // key: `${spotId ?? ''}` -> target values and the session ids to move there
+  const pending = new Map<string, { spot_id: string | null; location_label: string; ids: string[] }>();
 
   while (true) {
     let sessionsQuery = supabase
@@ -112,9 +121,9 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
         {
           error: 'Failed to load sessions for reapply.',
           evaluated_count: evaluatedCount,
-          updated_count: updatedCount,
-          failed_count: failedSessionIds.length,
-          failed_session_ids: failedSessionIds,
+          updated_count: 0,
+          failed_count: 0,
+          failed_session_ids: [],
         },
         { status: 500, headers: NO_STORE_HEADERS }
       );
@@ -128,26 +137,44 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
     for (const row of rows) {
       evaluatedCount += 1;
       const match = findMatchingSpot(row.latitude, row.longitude, spots, row.wifi_ssid);
-      const nextSpotId = match?.spot.id ?? null;
-      const nextLabel = match?.spot.name ?? 'Other';
 
-      if (row.spot_id !== nextSpotId || row.location_label !== nextLabel) {
-        const { error: updateError } = await supabase
-          .from('study_sessions')
-          .update({ spot_id: nextSpotId, location_label: nextLabel })
-          .eq('id', row.id)
-          .eq('user_id', auth.userId);
-        if (updateError) {
-          failedSessionIds.push(row.id);
-        } else {
-          updatedCount += 1;
-        }
+      let target: { spot_id: string | null; location_label: string } | null = null;
+      if (match) {
+        target = { spot_id: match.spot.id, location_label: match.spot.name };
+      } else if (row.spot_id !== null) {
+        target = { spot_id: null, location_label: 'Other' };
+      }
+
+      if (
+        target &&
+        (row.spot_id !== target.spot_id || row.location_label !== target.location_label)
+      ) {
+        const key = target.spot_id ?? '';
+        const group = pending.get(key) ?? { ...target, ids: [] };
+        group.ids.push(row.id);
+        pending.set(key, group);
       }
     }
 
     lastId = rows[rows.length - 1].id;
     if (rows.length < PAGE_SIZE) {
       break;
+    }
+  }
+
+  for (const group of pending.values()) {
+    for (let i = 0; i < group.ids.length; i += UPDATE_CHUNK_SIZE) {
+      const chunk = group.ids.slice(i, i + UPDATE_CHUNK_SIZE);
+      const { error: updateError } = await supabase
+        .from('study_sessions')
+        .update({ spot_id: group.spot_id, location_label: group.location_label })
+        .eq('user_id', auth.userId)
+        .in('id', chunk);
+      if (updateError) {
+        failedSessionIds.push(...chunk);
+      } else {
+        updatedCount += chunk.length;
+      }
     }
   }
 

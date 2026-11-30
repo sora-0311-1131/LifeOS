@@ -95,9 +95,12 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Ne
 
   if (body.ended_at !== undefined) {
     if (body.ended_at === null) {
+      // Reopen: also drop the old stop idempotency key, otherwise a later stop that reuses it
+      // would be treated as "already processed" and the session would stay open.
       nextEndedAt = null;
       updates.ended_at = null;
       updates.duration_sec = null;
+      updates.stop_event_id = null;
     } else {
       if (typeof body.ended_at !== 'string' || body.ended_at.trim().length === 0) {
         return NextResponse.json(
