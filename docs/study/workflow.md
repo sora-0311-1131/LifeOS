@@ -16,8 +16,8 @@
 flowchart LR
   A["1. main最新化 & ブランチ作成"] --> B["2. 実装 & ローカル検証\n(lint / build / test)"]
   B --> C["3. Push & PR作成\n(gh pr create)"]
-  C --> D["4. レビュー & 動作確認"]
-  D -- 修正あり --> E["5. 同一ブランチで修正 & 再Push"]
+  C --> D["4. Claude がレビュー & 動作確認"]
+  D -- 修正あり --> E["5. Antigravity が同一ブランチで修正 & 再Push"]
   E --> D
   D -- 承認 --> F["6. mainへマージ & docs/status.md 更新 & 次Stepへ"]
 ```
