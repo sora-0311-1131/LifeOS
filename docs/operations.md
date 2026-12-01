@@ -62,9 +62,11 @@
 flowchart LR
   A["Antigravity で実装<br/>（lint・test・build を通す）"] --> B["PR を作成"]
   B --> C["GitHub の自動レビュー<br/>（claude-review）"]
-  C --> D["Claude Code が PR をレビュー<br/>（必要なら同じブランチに修正コミット）"]
-  D --> E{"ユーザーがマージを指示"}
-  E --> F["マージ → docs/status.md を更新"]
+  C --> D["Claude Code が PR をレビュー"]
+  D -- 指摘あり --> E["Antigravity が同じブランチに修正コミット"]
+  E --> C
+  D -- 問題なし --> F{"ユーザーがマージを指示"}
+  F --> G["マージ → docs/status.md を更新"]
 ```
 
 - **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`。

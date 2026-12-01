@@ -28,6 +28,7 @@ import type {
 } from '@/lib/study/dashboard-service';
 import { formatDurationHms } from '@/lib/study/format';
 import { addDaysToYmd, getLogicalDayBoundsUtc, getOverlapSeconds } from '@/lib/study/time';
+import HistoryTab from './HistoryTab';
 import OverviewTab from './OverviewTab';
 import StudyTimerModal from './StudyTimerModal';
 
@@ -83,6 +84,7 @@ export default function StudyShell() {
   );
   const [isTimerModalOpen, setIsTimerModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const toggleLtMask = () => {
     try {
@@ -97,7 +99,7 @@ export default function StudyShell() {
   // so a slower, older response can never overwrite newer data (e.g. show a stopped session as running).
   const inFlightRef = useRef<AbortController | null>(null);
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (): Promise<boolean> => {
     inFlightRef.current?.abort();
     const controller = new AbortController();
     inFlightRef.current = controller;
@@ -112,12 +114,15 @@ export default function StudyShell() {
         throw new Error(`HTTP ${res.status}`);
       }
       const json = (await res.json()) as StudyDashboardResponse;
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setDashboard(json);
+      setRefreshTick((t) => t + 1);
       setError(null);
+      return true;
     } catch (err) {
-      if ((err as Error).name === 'AbortError' || controller.signal.aborted) return;
+      if ((err as Error).name === 'AbortError' || controller.signal.aborted) return false;
       setError('Study データの読み込みに失敗しました。');
+      return false;
     } finally {
       if (inFlightRef.current === controller) {
         inFlightRef.current = null;
@@ -391,6 +396,14 @@ export default function StudyShell() {
             onRefresh={fetchDashboard}
             onSwitchTab={setActiveTab}
           />
+        ) : activeTab === 'history' && dashboard ? (
+          <HistoryTab
+            categories={dashboard.categories}
+            univPeriods={dashboard.settings.univ_periods}
+            ltMasked={ltMasked}
+            refreshTick={refreshTick}
+            onRefreshDashboard={fetchDashboard}
+          />
         ) : (
           <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
             {activeTab === 'overview' && (
@@ -400,12 +413,9 @@ export default function StudyShell() {
             )}
 
             {activeTab === 'history' && (
-              <div className="space-y-1">
-                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">History</h2>
-                <p className="text-sm text-neutral-500">
-                  Step 12 でセッション一覧・要確認フィルタ・インライン編集・Project / Task への事後紐付けを実装します。
-                </p>
-              </div>
+              <p className="text-sm text-neutral-500">
+                Study データを読み込めませんでした。右上の更新ボタンから再試行してください。
+              </p>
             )}
 
             {activeTab === 'analytics' && (

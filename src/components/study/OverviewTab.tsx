@@ -42,7 +42,7 @@ interface OverviewTabProps {
   liveWeekCategories: CategoryBreakdownItem[];
   ltMasked: boolean;
   onOpenTimerModal: () => void;
-  onRefresh: () => Promise<void>;
+  onRefresh: () => Promise<boolean | void>;
   onSwitchTab: (tab: 'history' | 'manage') => void;
 }
 
