@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDashboard } from '@/store/DashboardContext';
 import { Goal, Priority, EntityStatus } from '@/types';
-import { Trash2, Edit2, Check } from 'lucide-react';
+import { Trash2, Edit2, Check, Clock } from 'lucide-react';
 import { Linkify } from '@/components/Linkify';
+import { formatDurationHm, formatDurationHms } from '@/lib/study/format';
+import { useStudyTimerStore } from '@/store/useStudyTimerStore';
 
 export default function GoalItem({ 
   goal, 
@@ -19,6 +21,29 @@ export default function GoalItem({
   const [isHovered, setIsHovered] = useState(false);
 
   const currentProjects = state.projects.filter((p) => p.periodId === state.currentPeriodId);
+
+  const goalTotal = useStudyTimerStore((s) => s.byGoal[goal.id]);
+  const activeSession = useStudyTimerStore((s) => s.activeSession);
+  const isGoalActive = activeSession?.goal_id === goal.id;
+  const activeStartedAt = isGoalActive ? activeSession?.started_at ?? null : null;
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!activeStartedAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeStartedAt]);
+
+  const activeElapsedSec = useMemo(() => {
+    if (!activeStartedAt) return 0;
+    const startMs = new Date(activeStartedAt).getTime();
+    if (Number.isNaN(startMs)) return 0;
+    return Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  }, [activeStartedAt, nowMs]);
+
+  const baseTotalSec = goalTotal?.total_sec ?? 0;
+  const sessionCount = goalTotal?.session_count ?? 0;
+  const liveTotalSec = baseTotalSec + activeElapsedSec;
 
   const isDone = goal.status === 'done';
   
@@ -155,7 +180,27 @@ export default function GoalItem({
         )}
       </div>
 
-      <div className="shrink-0 flex items-center gap-3 mt-3 sm:mt-0">
+      <div className="shrink-0 flex flex-wrap items-center gap-2 sm:gap-3 mt-3 sm:mt-0">
+        {isGoalActive ? (
+          <span
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"
+            title={`計測中（累計 ${formatDurationHm(liveTotalSec)}）`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            {formatDurationHms(activeElapsedSec)}
+          </span>
+        ) : (
+          baseTotalSec > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-1 font-mono text-[11px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300"
+              title={`累計学習時間 (${sessionCount}回)`}
+            >
+              <Clock className="w-3 h-3 text-emerald-500" />
+              {formatDurationHm(baseTotalSec)}
+            </span>
+          )
+        )}
+
         <select
           value={goal.status}
           onClick={(e) => e.stopPropagation()}

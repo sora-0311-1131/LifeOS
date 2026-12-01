@@ -69,6 +69,48 @@ describe('entity-totals-service helpers', () => {
         'goal-1': { total_sec: 3600, session_count: 3 },
       });
     });
+
+    it('inherits goal_id from projectGoalMap when session goal_id is null without double-counting', () => {
+      const projectGoalMap = new Map<string, string | null>([
+        ['proj-1', 'goal-1'],
+        ['proj-no-goal', null],
+      ]);
+
+      const result = buildEntityStudyTotals(
+        [
+          {
+            task_id: null,
+            project_id: 'proj-1',
+            goal_id: null,
+            ended_at: '2026-12-01T02:00:00Z',
+            duration_sec: 1500,
+          },
+          {
+            task_id: null,
+            project_id: 'proj-1',
+            goal_id: 'goal-1',
+            ended_at: '2026-12-01T03:00:00Z',
+            duration_sec: 900,
+          },
+          {
+            task_id: null,
+            project_id: 'proj-no-goal',
+            goal_id: null,
+            ended_at: '2026-12-01T04:00:00Z',
+            duration_sec: 600,
+          },
+        ],
+        projectGoalMap
+      );
+
+      expect(result.by_project).toEqual({
+        'proj-1': { total_sec: 2400, session_count: 2 },
+        'proj-no-goal': { total_sec: 600, session_count: 1 },
+      });
+      expect(result.by_goal).toEqual({
+        'goal-1': { total_sec: 2400, session_count: 2 },
+      });
+    });
   });
 
   describe('resolveTaskStudyBindings', () => {

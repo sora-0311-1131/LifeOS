@@ -1,10 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDashboard } from '@/store/DashboardContext';
 import { Period } from '@/types';
-import { Plus, Calendar as CalendarIcon, Check, Edit2, Trash2, ChevronDown } from 'lucide-react';
+import { Plus, Calendar as CalendarIcon, Check, Clock, Edit2, Trash2, ChevronDown } from 'lucide-react';
 import { Linkify } from '@/components/Linkify';
+import { formatDurationHm } from '@/lib/study/format';
+import type {
+  PeriodStudySummaryItem,
+  StudyPlanAnalyticsResponse,
+} from '@/lib/study/plan-analytics-service';
+import { useStudyTimerStore } from '@/store/useStudyTimerStore';
 
 export default function PeriodManager() {
   const { state, addPeriod, updatePeriod, deletePeriod, setCurrentPeriod } = useDashboard();
@@ -14,6 +20,41 @@ export default function PeriodManager() {
   const [editingPeriodId, setEditingPeriodId] = useState<string | null>(null);
   const [editingPeriodData, setEditingPeriodData] = useState<Partial<Period>>({});
   const [hoveredPeriodId, setHoveredPeriodId] = useState<string | null>(null);
+  const [periodSummaries, setPeriodSummaries] = useState<Record<string, PeriodStudySummaryItem>>(
+    {}
+  );
+
+  const activeSessionId = useStudyTimerStore((s) => s.activeSession?.id ?? null);
+  const periodsSignature = useMemo(
+    () => state.periods.map((p) => `${p.id}:${p.startDate}:${p.endDate}`).join('|'),
+    [state.periods]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch('/api/study/plan-analytics', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as StudyPlanAnalyticsResponse;
+      })
+      .then((json) => {
+        if (!json || controller.signal.aborted) return;
+        const map: Record<string, PeriodStudySummaryItem> = {};
+        for (const item of json.periods) {
+          map[item.period_id] = item;
+        }
+        setPeriodSummaries(map);
+      })
+      .catch(() => {
+        // Ignore abort / background fetch failures
+      });
+
+    return () => controller.abort();
+  }, [periodsSignature, activeSessionId]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,6 +172,7 @@ export default function PeriodManager() {
     }
 
     const isCurrent = period.id === state.currentPeriodId;
+    const summary = periodSummaries[period.id];
     return (
       <div
         key={period.id}
@@ -151,6 +193,17 @@ export default function PeriodManager() {
             <p className="text-sm text-neutral-500 mt-1">
               {period.startDate} — {period.endDate}
             </p>
+            {summary && (
+              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-900/20 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span className="font-mono tabular-nums">
+                  学習 {formatDurationHm(summary.total_sec)}
+                  {summary.session_count > 0
+                    ? ` · ${summary.session_count}回 / ${summary.active_days}日`
+                    : ''}
+                </span>
+              </div>
+            )}
             {period.notes && (
               <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 whitespace-pre-wrap">
                 <Linkify>{period.notes}</Linkify>
