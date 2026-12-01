@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardProvider } from "@/store/DashboardContext";
 import Sidebar from "@/components/layout/Sidebar";
+import StudyTimerBridge from "@/components/study/StudyTimerBridge";
 import NextTopLoader from 'nextjs-toploader';
 import { siteConfig } from "@/config/site";
 
@@ -55,6 +56,7 @@ export default async function RootLayout({
         />
         <DashboardProvider userId={user?.id || null}>
           {user && <Sidebar />}
+          {user && <StudyTimerBridge />}
           <div className="flex-1 overflow-y-auto">
             {children}
           </div>
