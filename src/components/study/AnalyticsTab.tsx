@@ -20,6 +20,7 @@ import {
   type HeatLevel,
 } from '@/lib/study/analytics-view';
 import { formatDurationHm } from '@/lib/study/format';
+import PlanAnalyticsSection from './PlanAnalyticsSection';
 
 interface AnalyticsTabProps {
   refreshTick: number;
@@ -491,6 +492,9 @@ export default function AnalyticsTab({ refreshTick, ltMasked }: AnalyticsTabProp
         emptyMessage="気圧変化データ付きのセッションがありません。"
         gridClassName="grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3"
       />
+
+      {/* 7. Plan x Actual: Period / Goal / Project Breakdown */}
+      <PlanAnalyticsSection refreshTick={refreshTick} />
     </div>
   );
 }
