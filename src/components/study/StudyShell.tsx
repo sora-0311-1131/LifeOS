@@ -99,7 +99,7 @@ export default function StudyShell() {
   // so a slower, older response can never overwrite newer data (e.g. show a stopped session as running).
   const inFlightRef = useRef<AbortController | null>(null);
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (): Promise<boolean> => {
     inFlightRef.current?.abort();
     const controller = new AbortController();
     inFlightRef.current = controller;
@@ -114,13 +114,15 @@ export default function StudyShell() {
         throw new Error(`HTTP ${res.status}`);
       }
       const json = (await res.json()) as StudyDashboardResponse;
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setDashboard(json);
       setRefreshTick((t) => t + 1);
       setError(null);
+      return true;
     } catch (err) {
-      if ((err as Error).name === 'AbortError' || controller.signal.aborted) return;
+      if ((err as Error).name === 'AbortError' || controller.signal.aborted) return false;
       setError('Study データの読み込みに失敗しました。');
+      return false;
     } finally {
       if (inFlightRef.current === controller) {
         inFlightRef.current = null;

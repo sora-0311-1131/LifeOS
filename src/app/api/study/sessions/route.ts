@@ -21,6 +21,8 @@ import {
 export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request): Promise<NextResponse> {
   const auth = await resolveStudyAuth(request);
@@ -31,6 +33,14 @@ export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const needsReviewOnly = url.searchParams.get('needs_review') === 'true';
   const unregisteredSpotOnly = url.searchParams.get('unregistered_spot') === 'true';
+  const categoryId = parseOptionalString(url.searchParams.get('category_id')) ?? null;
+
+  if (categoryId !== null && !UUID_REGEX.test(categoryId)) {
+    return NextResponse.json(
+      { error: 'category_id query parameter must be a valid UUID.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
 
   const rawLimitParam = url.searchParams.get('limit');
   let limit = 50;
@@ -75,6 +85,9 @@ export async function GET(request: Request): Promise<NextResponse> {
     query = query
       .is('spot_id', null)
       .or('and(latitude.not.is.null,longitude.not.is.null),wifi_ssid.not.is.null');
+  }
+  if (categoryId) {
+    query = query.eq('category_id', categoryId);
   }
 
   const [{ data: sessions, error: sessionsError }, { data: categories, error: catError }] =

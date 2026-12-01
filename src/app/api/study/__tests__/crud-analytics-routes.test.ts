@@ -247,4 +247,40 @@ describe('Study dashboard, analytics, and CRUD API routes', () => {
       { onConflict: 'user_id' }
     );
   });
+
+  it('validates and forwards category_id filter on GET /api/study/sessions', async () => {
+    mockResolveStudyAuth.mockResolvedValue(AUTH_OK);
+    mockGetStudySupabaseClient.mockResolvedValue({ fake: true });
+
+    const invalidRes = await getSessions(
+      new Request('http://localhost/api/study/sessions?category_id=not-a-uuid')
+    );
+    expect(invalidRes.status).toBe(400);
+
+    const eqCalls: Array<[string, unknown]> = [];
+    const sessionQuery: Record<string, unknown> = {
+      select: () => sessionQuery,
+      eq: (col: string, val: unknown) => {
+        eqCalls.push([col, val]);
+        return sessionQuery;
+      },
+      order: () => sessionQuery,
+      range: () => sessionQuery,
+      then: (resolve: (value: { data: unknown[]; error: null }) => void) =>
+        Promise.resolve({ data: [], error: null }).then(resolve),
+    };
+    const catQuery: Record<string, unknown> = {
+      select: () => catQuery,
+      eq: () => Promise.resolve({ data: [], error: null }),
+    };
+    mockGetStudySupabaseClient.mockResolvedValue({
+      from: (table: string) => (table === 'study_sessions' ? sessionQuery : catQuery),
+    });
+
+    const okRes = await getSessions(
+      new Request(`http://localhost/api/study/sessions?category_id=${VALID_UUID}`)
+    );
+    expect(okRes.status).toBe(200);
+    expect(eqCalls).toContainEqual(['category_id', VALID_UUID]);
+  });
 });

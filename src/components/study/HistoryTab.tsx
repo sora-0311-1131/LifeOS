@@ -38,7 +38,7 @@ interface HistoryTabProps {
   univPeriods: UnivPeriod[];
   ltMasked: boolean;
   refreshTick: number;
-  onRefreshDashboard: () => Promise<void>;
+  onRefreshDashboard: () => Promise<boolean>;
 }
 
 const PAGE_LIMIT = 50;
@@ -116,9 +116,10 @@ export default function HistoryTab({
       });
       if (filter === 'needs_review') params.set('needs_review', 'true');
       if (filter === 'unregistered_spot') params.set('unregistered_spot', 'true');
+      if (categoryFilter) params.set('category_id', categoryFilter);
       return `/api/study/sessions?${params.toString()}`;
     },
-    [filter]
+    [filter, categoryFilter]
   );
 
   const loadSessions = useCallback(async () => {
@@ -196,10 +197,14 @@ export default function HistoryTab({
     }
   };
 
-  const visibleSessions = useMemo(() => {
-    if (!categoryFilter) return sessions;
-    return sessions.filter((s) => s.category_id === categoryFilter);
-  }, [sessions, categoryFilter]);
+  const refreshAfterMutation = useCallback(async () => {
+    const dashboardUpdated = await onRefreshDashboard();
+    if (!dashboardUpdated) {
+      await loadSessions();
+    }
+  }, [onRefreshDashboard, loadSessions]);
+
+  const visibleSessions = sessions;
 
   const handleAddProjectChange = (nextProjectId: string) => {
     setAddProjectId(nextProjectId);
@@ -289,7 +294,7 @@ export default function HistoryTab({
       setAddTaskId('');
       setAddMemo('');
       setFeedback({ type: 'ok', text: '手動セッションを追加しました。' });
-      await onRefreshDashboard();
+      await refreshAfterMutation();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -354,7 +359,7 @@ export default function HistoryTab({
 
       setEditingId(null);
       setFeedback({ type: 'ok', text: 'セッションを更新しました。' });
-      await onRefreshDashboard();
+      await refreshAfterMutation();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -377,7 +382,7 @@ export default function HistoryTab({
         return;
       }
       setFeedback({ type: 'ok', text: '要確認フラグを解除しました。' });
-      await onRefreshDashboard();
+      await refreshAfterMutation();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -397,7 +402,7 @@ export default function HistoryTab({
       }
       setConfirmDeleteId(null);
       setFeedback({ type: 'ok', text: 'セッションを削除しました。' });
-      await onRefreshDashboard();
+      await refreshAfterMutation();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
