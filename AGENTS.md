@@ -32,8 +32,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## 2. 役割分担（現在の運用）
 
-- **Antigravity**: 基本の実装、ローカル検証（型チェック / lint / test / build）、PR 作成
-- **Claude（GitHub 上 + ローカル）**: PR レビュー（`Claude Code Review` / `@claude`）、指摘の修正、マージ（ユーザーの明示的な指示があるときのみ）、必要に応じた実装、および `docs/` の更新
+- **Antigravity**: 実装、レビュー指摘の修正、ローカル検証（型チェック / lint / test / build）、PR 作成・push
+- **Claude（GitHub 上 + ローカル）**: PR レビュー（`Claude Code Review` / `@claude` / ローカルレビュー）、マージ（ユーザーの明示的な指示があるときのみ）、本番 DB 操作（Supabase MCP）、および `docs/` の更新
 - 役割分担や運用を変更する場合は、本ファイルまたは `docs/operations.md` を更新して共有する。
 
 ## 3. Git / PR ルール

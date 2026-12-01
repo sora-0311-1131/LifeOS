@@ -27,6 +27,7 @@ import {
   formatJstTimeHm,
   formatWeatherLabel,
 } from '@/lib/study/format';
+import { buildSessionPatchPayload } from '@/lib/study/session-edit';
 import { useDashboardStore } from '@/store/useDashboardStore';
 import type { StudySessionDto, StudySpotRow, UnivPeriod } from '@/types/study';
 
@@ -288,7 +289,7 @@ export default function HistoryTab({
       setAddTaskId('');
       setAddMemo('');
       setFeedback({ type: 'ok', text: '手動セッションを追加しました。' });
-      await Promise.all([loadSessions(), onRefreshDashboard()]);
+      await onRefreshDashboard();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -310,35 +311,40 @@ export default function HistoryTab({
     setEditNeedsReview(s.needs_review);
   };
 
-  const handleSaveEdit = async (id: string) => {
-    const startedIso = jstDatetimeLocalToIso(editStartLocal);
-    if (!startedIso) {
-      setFeedback({ type: 'error', text: '開始時刻の形式が正しくありません。' });
-      return;
-    }
-    const endedIso = editEndLocal.trim() ? jstDatetimeLocalToIso(editEndLocal) : null;
-    if (editEndLocal.trim() && !endedIso) {
-      setFeedback({ type: 'error', text: '終了時刻の形式が正しくありません。' });
+  const handleSaveEdit = async (session: StudySessionDto) => {
+    const patchRes = buildSessionPatchPayload(
+      session,
+      {
+        category_id: editCategoryId,
+        spot_id: editSpotId,
+        start_local: editStartLocal,
+        end_local: editEndLocal,
+        goal_id: editGoalId,
+        project_id: editProjectId,
+        task_id: editTaskId,
+        memo: editMemo,
+        needs_review: editNeedsReview,
+      },
+      { ltMasked }
+    );
+
+    if (!patchRes.ok) {
+      setFeedback({ type: 'error', text: patchRes.error });
       return;
     }
 
-    setBusyId(id);
+    if (Object.keys(patchRes.payload).length === 0) {
+      setEditingId(null);
+      return;
+    }
+
+    setBusyId(session.id);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/study/sessions/${id}`, {
+      const res = await fetch(`/api/study/sessions/${session.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category_id: editCategoryId,
-          spot_id: editSpotId || null,
-          goal_id: editGoalId || null,
-          project_id: editProjectId || null,
-          task_id: editTaskId || null,
-          started_at: startedIso,
-          ended_at: endedIso,
-          memo: editMemo.trim() || null,
-          needs_review: editNeedsReview,
-        }),
+        body: JSON.stringify(patchRes.payload),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -348,7 +354,7 @@ export default function HistoryTab({
 
       setEditingId(null);
       setFeedback({ type: 'ok', text: 'セッションを更新しました。' });
-      await Promise.all([loadSessions(), onRefreshDashboard()]);
+      await onRefreshDashboard();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -371,7 +377,7 @@ export default function HistoryTab({
         return;
       }
       setFeedback({ type: 'ok', text: '要確認フラグを解除しました。' });
-      await Promise.all([loadSessions(), onRefreshDashboard()]);
+      await onRefreshDashboard();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -391,7 +397,7 @@ export default function HistoryTab({
       }
       setConfirmDeleteId(null);
       setFeedback({ type: 'ok', text: 'セッションを削除しました。' });
-      await Promise.all([loadSessions(), onRefreshDashboard()]);
+      await onRefreshDashboard();
     } catch {
       setFeedback({ type: 'error', text: '通信エラーが発生しました。' });
     } finally {
@@ -744,14 +750,21 @@ export default function HistoryTab({
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-3">
-                        <input
-                          type="text"
-                          value={editMemo}
-                          onChange={(e) => setEditMemo(e.target.value)}
-                          maxLength={200}
-                          placeholder="メモ"
-                          className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-white"
-                        />
+                        {ltMasked ? (
+                          <div className="flex-1 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+                            <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                            LT マスク中のためメモは非表示・編集不可（そのまま維持されます）
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            value={editMemo}
+                            onChange={(e) => setEditMemo(e.target.value)}
+                            maxLength={200}
+                            placeholder="メモ"
+                            className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-white"
+                          />
+                        )}
                         <label className="inline-flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-300 select-none">
                           <input
                             type="checkbox"
@@ -767,7 +780,7 @@ export default function HistoryTab({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleSaveEdit(session.id)}
+                          onClick={() => void handleSaveEdit(session)}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors disabled:opacity-60"
                         >
                           {isBusy ? (
