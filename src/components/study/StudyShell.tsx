@@ -28,6 +28,7 @@ import type {
 } from '@/lib/study/dashboard-service';
 import { formatDurationHms } from '@/lib/study/format';
 import { addDaysToYmd, getLogicalDayBoundsUtc, getOverlapSeconds } from '@/lib/study/time';
+import AnalyticsTab from './AnalyticsTab';
 import HistoryTab from './HistoryTab';
 import OverviewTab from './OverviewTab';
 import StudyTimerModal from './StudyTimerModal';
@@ -404,6 +405,8 @@ export default function StudyShell() {
             refreshTick={refreshTick}
             onRefreshDashboard={fetchDashboard}
           />
+        ) : activeTab === 'analytics' ? (
+          <AnalyticsTab refreshTick={refreshTick} ltMasked={ltMasked} />
         ) : (
           <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
             {activeTab === 'overview' && (
@@ -416,15 +419,6 @@ export default function StudyShell() {
               <p className="text-sm text-neutral-500">
                 Study データを読み込めませんでした。右上の更新ボタンから再試行してください。
               </p>
-            )}
-
-            {activeTab === 'analytics' && (
-              <div className="space-y-1">
-                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Analytics</h2>
-                <p className="text-sm text-neutral-500">
-                  Step 13 で草カレンダー・曜日×時間帯ヒートマップ・大学時限別・スポット別・天気/気圧差別分析を実装します。
-                </p>
-              </div>
             )}
 
             {activeTab === 'manage' && (
