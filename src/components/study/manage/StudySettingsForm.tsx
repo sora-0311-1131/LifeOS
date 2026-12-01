@@ -18,6 +18,17 @@ interface StudySettingsFormProps {
 
 const HM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+interface EditablePeriod extends UnivPeriod {
+  lockedKey: boolean;
+}
+
+function parseIntInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
 export default function StudySettingsForm({ settings, onMutated }: StudySettingsFormProps) {
   const [dayBoundaryHour, setDayBoundaryHour] = useState(() => String(settings.day_boundary_hour));
   const [streakMinMinutes, setStreakMinMinutes] = useState(() =>
@@ -30,8 +41,8 @@ export default function StudySettingsForm({ settings, onMutated }: StudySettings
     String(settings.daily_goal_weekend_min)
   );
   const [longWarnMin, setLongWarnMin] = useState(() => String(settings.long_session_warn_min));
-  const [periods, setPeriods] = useState<UnivPeriod[]>(() =>
-    settings.univ_periods.map((p) => ({ ...p }))
+  const [periods, setPeriods] = useState<EditablePeriod[]>(() =>
+    settings.univ_periods.map((p) => ({ ...p, lockedKey: true }))
   );
 
   const [busy, setBusy] = useState(false);
@@ -52,7 +63,13 @@ export default function StudySettingsForm({ settings, onMutated }: StudySettings
       }
       return [
         ...prev,
-        { key: `period_custom_${idx}`, label: '新規時限', start: '18:00', end: '19:30' },
+        {
+          key: `period_custom_${idx}`,
+          label: '新規時限',
+          start: '18:00',
+          end: '19:30',
+          lockedKey: false,
+        },
       ];
     });
   };
@@ -64,29 +81,29 @@ export default function StudySettingsForm({ settings, onMutated }: StudySettings
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const boundary = Number(dayBoundaryHour);
-    const streakMin = Number(streakMinMinutes);
-    const weekday = Number(goalWeekdayMin);
-    const weekend = Number(goalWeekendMin);
-    const warn = Number(longWarnMin);
+    const boundary = parseIntInput(dayBoundaryHour);
+    const streakMin = parseIntInput(streakMinMinutes);
+    const weekday = parseIntInput(goalWeekdayMin);
+    const weekend = parseIntInput(goalWeekendMin);
+    const warn = parseIntInput(longWarnMin);
 
-    if (!Number.isInteger(boundary) || boundary < 0 || boundary > 6) {
+    if (boundary === null || boundary < 0 || boundary > 6) {
       setFeedback({ type: 'error', text: '1日の日付境界は 0〜6 の整数（時）で指定してください。' });
       return;
     }
-    if (!Number.isInteger(streakMin) || streakMin < 0 || streakMin > 1440) {
+    if (streakMin === null || streakMin < 0 || streakMin > 1440) {
       setFeedback({ type: 'error', text: 'Streak 最低時間は 0〜1440 分で指定してください。' });
       return;
     }
-    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 1440) {
+    if (weekday === null || weekday < 1 || weekday > 1440) {
       setFeedback({ type: 'error', text: '平日の目標時間は 1〜1440 分で指定してください。' });
       return;
     }
-    if (!Number.isInteger(weekend) || weekend < 1 || weekend > 1440) {
+    if (weekend === null || weekend < 1 || weekend > 1440) {
       setFeedback({ type: 'error', text: '休日目標時間は 1〜1440 分で指定してください。' });
       return;
     }
-    if (!Number.isInteger(warn) || warn < 1 || warn > 2880) {
+    if (warn === null || warn < 1 || warn > 2880) {
       setFeedback({ type: 'error', text: '長時間警告しきい値は 1〜2880 分で指定してください。' });
       return;
     }
@@ -273,10 +290,16 @@ export default function StudySettingsForm({ settings, onMutated }: StudySettings
               <input
                 type="text"
                 value={period.key}
+                disabled={period.lockedKey}
                 onChange={(e) => updatePeriod(idx, 'key', e.target.value)}
                 placeholder="key"
                 aria-label="時限キー"
-                className="h-10 sm:h-9 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 px-2.5 font-mono text-xs sm:col-span-3"
+                title={
+                  period.lockedKey
+                    ? '過去セッションの Analytics ラベルを維持するため既存キーは変更できません'
+                    : undefined
+                }
+                className="h-10 sm:h-9 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 px-2.5 font-mono text-xs sm:col-span-3 disabled:opacity-60 disabled:cursor-not-allowed"
               />
               <input
                 type="text"

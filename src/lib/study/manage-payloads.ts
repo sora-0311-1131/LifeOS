@@ -71,7 +71,7 @@ export function buildCategoryPatchPayload(
 
 /**
  * Builds a minimal PATCH payload for `study_spots`, returning null when unchanged.
- * While `ltMasked` is true, location coordinates and Wi-Fi SSID are never sent so hidden values stay intact.
+ * While `ltMasked` is true, spot name, location coordinates, and Wi-Fi SSID are never sent so hidden values stay intact.
  * When either coordinate changes (and not masked), both `latitude` and `longitude` are included together.
  */
 export function buildSpotPatchPayload(
@@ -80,11 +80,7 @@ export function buildSpotPatchPayload(
   options: { ltMasked: boolean }
 ): SpotPatchPayload | null {
   const updates: Omit<SpotPatchPayload, 'id'> = {};
-  const trimmedName = draft.name.trim();
 
-  if (trimmedName !== original.name) {
-    updates.name = trimmedName;
-  }
   if (draft.spot_group !== original.spot_group) {
     updates.spot_group = draft.spot_group;
   }
@@ -93,6 +89,11 @@ export function buildSpotPatchPayload(
   }
 
   if (!options.ltMasked) {
+    const trimmedName = draft.name.trim();
+    if (trimmedName !== original.name) {
+      updates.name = trimmedName;
+    }
+
     if (
       draft.latitude !== null &&
       draft.longitude !== null &&

@@ -40,7 +40,11 @@ interface SpotsManagerProps {
 const SPOT_GROUPS: SpotGroup[] = ['Home', 'Univ', 'Cafe', 'Other'];
 
 function parseRadius(radStr: string): { ok: true; radius: number } | { ok: false; error: string } {
-  const radius = Number(radStr.trim());
+  const trimmed = radStr.trim();
+  if (!trimmed) {
+    return { ok: false, error: '判定半径を入力してください。' };
+  }
+  const radius = Number(trimmed);
   if (!Number.isInteger(radius) || radius < 1 || radius > 50_000) {
     return { ok: false, error: '判定半径は 1〜50000 の整数 (m) で入力してください。' };
   }
@@ -198,7 +202,7 @@ export default function SpotsManager({
 
   const handleSaveEdit = async (spot: StudySpotRow) => {
     const trimmedName = editName.trim();
-    if (!trimmedName) {
+    if (!ltMasked && !trimmedName) {
       setFeedback({ type: 'error', text: 'スポット名を入力してください。' });
       return;
     }
@@ -228,7 +232,7 @@ export default function SpotsManager({
     const payload = buildSpotPatchPayload(
       spot,
       {
-        name: trimmedName,
+        name: ltMasked ? '' : trimmedName,
         spot_group: editGroup,
         latitude: draftLat,
         longitude: draftLng,
@@ -689,13 +693,19 @@ export default function SpotsManager({
                   {isEditing ? (
                     <div className="space-y-3">
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <input
-                          type="text"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                          aria-label="スポット名編集"
-                          className="h-10 sm:h-9 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 px-3 text-sm"
-                        />
+                        {ltMasked ? (
+                          <div className="h-10 sm:h-9 flex items-center rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-900/20 px-3 text-xs font-medium text-amber-800 dark:text-amber-200">
+                            {displayLabel}（マスク中は名前編集不可）
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            aria-label="スポット名編集"
+                            className="h-10 sm:h-9 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 px-3 text-sm"
+                          />
+                        )}
                         <select
                           value={editGroup}
                           onChange={(e) => setEditGroup(e.target.value as SpotGroup)}
@@ -719,7 +729,7 @@ export default function SpotsManager({
                         />
                         {ltMasked ? (
                           <div className="sm:col-span-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-                            LT マスク中は座標・Wi-Fi SSID を非表示・編集ロックしています（保存しても既存の値が維持されます）。
+                            LT マスク中はスポット名・座標・Wi-Fi SSID を非表示・編集ロックしています（保存しても既存の値が維持されます）。
                           </div>
                         ) : (
                           <>

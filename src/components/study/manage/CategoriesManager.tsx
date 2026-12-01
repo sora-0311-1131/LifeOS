@@ -47,7 +47,8 @@ export default function CategoriesManager({ categories, onMutated }: CategoriesM
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
-    const sortOrder = Number(newSortOrder);
+    const trimmedOrder = newSortOrder.trim();
+    const sortOrder = trimmedOrder ? Number(trimmedOrder) : Number.NaN;
     if (!name) {
       setFeedback({ type: 'error', text: 'カテゴリ名を入力してください。' });
       return;
@@ -98,7 +99,8 @@ export default function CategoriesManager({ categories, onMutated }: CategoriesM
 
   const handleSaveEdit = async (cat: StudyCategoryRow) => {
     const name = editName.trim();
-    const sortOrder = Number(editSortOrder);
+    const trimmedOrder = editSortOrder.trim();
+    const sortOrder = trimmedOrder ? Number(trimmedOrder) : Number.NaN;
     if (!name) {
       setFeedback({ type: 'error', text: 'カテゴリ名を入力してください。' });
       return;

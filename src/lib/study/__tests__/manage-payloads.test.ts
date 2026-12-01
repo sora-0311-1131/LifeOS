@@ -122,13 +122,13 @@ describe('manage-payloads helpers', () => {
       });
     });
 
-    it('omits coordinates and wifi_ssid when ltMasked is true even if draft values differ', () => {
+    it('omits name, coordinates, and wifi_ssid when ltMasked is true even if draft values differ', () => {
       expect(
         buildSpotPatchPayload(
           BASE_SPOT,
           {
-            name: '自宅',
-            spot_group: 'Home',
+            name: '',
+            spot_group: 'Cafe',
             latitude: 0,
             longitude: 0,
             radius_m: 80,
@@ -138,17 +138,34 @@ describe('manage-payloads helpers', () => {
         )
       ).toEqual({
         id: 'spot-1',
-        name: '自宅',
+        spot_group: 'Cafe',
         radius_m: 80,
       });
     });
 
-    it('returns null under ltMasked when only coordinates/wifi differ in draft', () => {
+    it('returns null under ltMasked when only name differs in draft', () => {
       expect(
         buildSpotPatchPayload(
           BASE_SPOT,
           {
-            name: '自宅デスク',
+            name: '秘密のスポット名',
+            spot_group: 'Home',
+            latitude: 35.0262,
+            longitude: 135.7808,
+            radius_m: 50,
+            wifi_ssid: 'Home-5G',
+          },
+          { ltMasked: true }
+        )
+      ).toBeNull();
+    });
+
+    it('returns null under ltMasked when only name, coordinates, or wifi differ in draft', () => {
+      expect(
+        buildSpotPatchPayload(
+          BASE_SPOT,
+          {
+            name: '別のスポット名',
             spot_group: 'Home',
             latitude: null,
             longitude: null,
