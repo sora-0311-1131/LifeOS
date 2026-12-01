@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { CheckSquare, Target } from 'lucide-react';
 
 import EventManager from '@/components/EventManager';
+import StudyTodayCard from '@/components/study/StudyTodayCard';
 
 export default function Home() {
   const { state } = useDashboard();
@@ -89,9 +90,14 @@ export default function Home() {
                   </Link>
                 </div>
               </div>
+              <StudyTodayCard />
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="max-w-xl">
+            <StudyTodayCard />
+          </div>
+        )}
       </div>
     </main>
   );

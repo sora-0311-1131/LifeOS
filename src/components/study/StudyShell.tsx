@@ -30,6 +30,7 @@ import { formatDurationHms } from '@/lib/study/format';
 import { addDaysToYmd, getLogicalDayBoundsUtc, getOverlapSeconds } from '@/lib/study/time';
 import AnalyticsTab from './AnalyticsTab';
 import HistoryTab from './HistoryTab';
+import ManageTab from './ManageTab';
 import OverviewTab from './OverviewTab';
 import StudyTimerModal from './StudyTimerModal';
 
@@ -407,6 +408,13 @@ export default function StudyShell() {
           />
         ) : activeTab === 'analytics' ? (
           <AnalyticsTab refreshTick={refreshTick} ltMasked={ltMasked} />
+        ) : activeTab === 'manage' && dashboard ? (
+          <ManageTab
+            settings={dashboard.settings}
+            ltMasked={ltMasked}
+            refreshTick={refreshTick}
+            onRefreshDashboard={fetchDashboard}
+          />
         ) : (
           <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
             {activeTab === 'overview' && (
@@ -422,12 +430,9 @@ export default function StudyShell() {
             )}
 
             {activeTab === 'manage' && (
-              <div className="space-y-1">
-                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Manage</h2>
-                <p className="text-sm text-neutral-500">
-                  Step 14 でカテゴリ管理・スポット管理（一括再判定含む）・Study 設定を実装します。
-                </p>
-              </div>
+              <p className="text-sm text-neutral-500">
+                Study データを読み込めませんでした。右上の更新ボタンから再試行してください。
+              </p>
             )}
           </section>
         )}
