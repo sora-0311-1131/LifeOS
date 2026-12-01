@@ -43,8 +43,13 @@ function addDuration(
 
 /**
  * Aggregates completed session durations by task_id, project_id, and goal_id.
+ * When a session references a `project_id` without a direct `goal_id`, `projectGoalMap`
+ * resolves the parent project's `goal_id` so `/goals` and Analytics totals match.
  */
-export function buildEntityStudyTotals(sessions: EntityTotalSessionPick[]): {
+export function buildEntityStudyTotals(
+  sessions: EntityTotalSessionPick[],
+  projectGoalMap?: ReadonlyMap<string, string | null>
+): {
   by_task: Record<string, EntityStudyTotal>;
   by_project: Record<string, EntityStudyTotal>;
   by_goal: Record<string, EntityStudyTotal>;
@@ -59,7 +64,11 @@ export function buildEntityStudyTotals(sessions: EntityTotalSessionPick[]): {
     }
     addDuration(by_task, session.task_id, session.duration_sec);
     addDuration(by_project, session.project_id, session.duration_sec);
-    addDuration(by_goal, session.goal_id, session.duration_sec);
+
+    const effectiveGoalId =
+      session.goal_id ??
+      (session.project_id ? projectGoalMap?.get(session.project_id) ?? null : null);
+    addDuration(by_goal, effectiveGoalId, session.duration_sec);
   }
 
   return { by_task, by_project, by_goal };
@@ -90,7 +99,7 @@ export async function getStudyEntityTotals(
   supabase: SupabaseClient,
   userId: string
 ): Promise<StudyEntityTotalsResponse> {
-  const [categoriesRes, activeRes] = await Promise.all([
+  const [categoriesRes, activeRes, projectsRes] = await Promise.all([
     supabase
       .from('study_categories')
       .select('id, name, color, sort_order, is_archived')
@@ -103,11 +112,19 @@ export async function getStudyEntityTotals(
       .eq('user_id', userId)
       .is('ended_at', null)
       .maybeSingle(),
+    supabase.from('projects').select('id, goal_id').eq('user_id', userId),
   ]);
 
-  if (categoriesRes.error || activeRes.error) {
+  if (categoriesRes.error || activeRes.error || projectsRes.error) {
     throw new Error('Failed to load study metadata for entity totals.');
   }
+
+  const projectGoalMap = new Map<string, string | null>(
+    ((projectsRes.data ?? []) as Array<{ id: string; goal_id: string | null }>).map((p) => [
+      p.id,
+      p.goal_id ?? null,
+    ])
+  );
 
   const categories = (categoriesRes.data ?? []) as StudyCategorySummary[];
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
@@ -155,7 +172,7 @@ export async function getStudyEntityTotals(
     }
   }
 
-  const totals = buildEntityStudyTotals(linkedSessions);
+  const totals = buildEntityStudyTotals(linkedSessions, projectGoalMap);
 
   return {
     ...totals,
