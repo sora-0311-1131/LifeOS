@@ -5,6 +5,7 @@ import { useDashboard } from '@/store/DashboardContext';
 import { Project, Priority, ExtendedStatus } from '@/types';
 import { Trash2, Edit2, Check } from 'lucide-react';
 import { Linkify } from '@/components/Linkify';
+import EntityStudyControl from '@/components/study/EntityStudyControl';
 
 export default function ProjectItem({ 
   project, 
@@ -176,7 +177,17 @@ export default function ProjectItem({
         )}
       </div>
 
-      <div className="shrink-0 flex items-center gap-3 mt-3 sm:mt-0">
+      <div className="shrink-0 flex flex-wrap items-center gap-2 sm:gap-3 mt-3 sm:mt-0">
+        <EntityStudyControl
+          entityType="project"
+          entityId={project.id}
+          entityTitle={project.title}
+          goalId={project.goalId ?? null}
+          projectId={project.id}
+          taskId={null}
+          variant="compact"
+        />
+
         <select
           value={project.status}
           onClick={(e) => e.stopPropagation()}

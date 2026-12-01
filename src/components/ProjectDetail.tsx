@@ -5,6 +5,7 @@ import { useDashboard } from '@/store/DashboardContext';
 import TaskManager from './TaskManager';
 import { Folder, ArrowLeft } from 'lucide-react';
 import { Linkify } from '@/components/Linkify';
+import EntityStudyControl from '@/components/study/EntityStudyControl';
 
 export default function ProjectDetail({
   projectId,
@@ -76,6 +77,18 @@ export default function ProjectDetail({
                 <span className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400 px-2 py-1 rounded-md font-medium border border-indigo-200 dark:border-indigo-800/50">Goal: {goal.title}</span>
               </div>
             )}
+
+            <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+              <EntityStudyControl
+                entityType="project"
+                entityId={project.id}
+                entityTitle={project.title}
+                goalId={project.goalId ?? null}
+                projectId={project.id}
+                taskId={null}
+                variant="detail"
+              />
+            </div>
           </div>
         </div>
       </div>

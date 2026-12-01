@@ -5,6 +5,8 @@ import { useDashboard } from '@/store/DashboardContext';
 import { Task, Priority, ExtendedStatus } from '@/types';
 import { Trash2, Edit2, Check } from 'lucide-react';
 import { Linkify } from '@/components/Linkify';
+import EntityStudyControl from '@/components/study/EntityStudyControl';
+import { resolveTaskStudyBindings } from '@/lib/study/entity-totals-service';
 
 export default function TaskItem({ task }: { task: Task }) {
   const { state, updateTask, deleteTask } = useDashboard();
@@ -18,6 +20,7 @@ export default function TaskItem({ task }: { task: Task }) {
   const isDone = task.status === 'done';
   const project = currentProjects.find(p => p.id === task.projectId);
   const goal = currentGoals.find(g => g.id === task.goalId);
+  const studyBindings = resolveTaskStudyBindings(task, state.projects);
 
   const saveEdit = () => {
     if (editingData.title) {
@@ -166,7 +169,17 @@ export default function TaskItem({ task }: { task: Task }) {
         )}
       </div>
 
-      <div className="shrink-0 flex items-center gap-3 mt-3 sm:mt-0">
+      <div className="shrink-0 flex flex-wrap items-center gap-2 sm:gap-3 mt-3 sm:mt-0">
+        <EntityStudyControl
+          entityType="task"
+          entityId={task.id}
+          entityTitle={task.title}
+          goalId={studyBindings.goalId}
+          projectId={studyBindings.projectId}
+          taskId={studyBindings.taskId}
+          variant="compact"
+        />
+
         <select
           value={task.status}
           onChange={(e) => updateTask(task.id, { status: e.target.value as ExtendedStatus })}
