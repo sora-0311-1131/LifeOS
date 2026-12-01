@@ -7,6 +7,18 @@ import { createClient } from '@/utils/supabase/client';
 
 export type StudyRealtimeStatus = 'connecting' | 'subscribed' | 'error';
 
+let nextChannelSeq = 0;
+
+/**
+ * Generates a unique Realtime channel name per hook instance so multiple
+ * mounted subscribers (e.g. root StudyTimerBridge + /study or StudyTodayCard)
+ * never collide on a shared Supabase client channel or close each other's stream.
+ */
+export function createStudyRealtimeChannelName(): string {
+  nextChannelSeq += 1;
+  return `study-sessions-realtime-${nextChannelSeq}`;
+}
+
 export interface StudySessionChangeEvent {
   eventType: 'INSERT' | 'UPDATE' | 'DELETE';
   newRow: Partial<StudySessionRow> | null;
@@ -32,7 +44,7 @@ export function useStudyRealtime(
     const supabase = createClient();
 
     const channel = supabase
-      .channel('study-sessions-realtime')
+      .channel(createStudyRealtimeChannelName())
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'study_sessions' },
