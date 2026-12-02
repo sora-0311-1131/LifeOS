@@ -2,16 +2,17 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    # PR を出したとき（下書きからレビュー可能にしたときを含む）だけ実行し、プッシュごとには実行しない
+    types: [opened, ready_for_review]
+    # ドキュメントだけの変更ではレビューしない
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
 
 jobs:
   claude-review:
+    # 下書き PR ではレビューしない
+    if: github.event.pull_request.draft == false
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
