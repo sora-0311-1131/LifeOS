@@ -23,7 +23,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | `title` | text | NOT NULL |
 | `deadline` | date | 期限（日付のみ、時刻なし）。null 可 |
 | `priority` | text | 値は `P0` / `P1` / `P2` / null。**`P0` が最優先**（画面の表記は `P0: High` / `P1: Medium` / `P2: Low`。型は `src/types/index.ts` の `Priority`） |
-| `status` | text | 値は `todo` / `in-progress` / `done`。NOT NULL。DB の既定値は `'To Do'` だが、使っている行はない。CHECK 制約はない |
+| `status` | text | 本番の値は `todo` / `in-progress` / `done`。アプリの型（`ExtendedStatus`）には `pending`（保留）もあるが、2026-12-03 時点で使っている行はない。NOT NULL。DB の既定値は `'To Do'` だが、使っている行はない。CHECK 制約はない |
 | `notes` | text | **API では返さない** |
 | `project_id` / `goal_id` | uuid | null 可。`projects(id)` / `goals(id)` への外部キー |
 | `period_id` | uuid | NOT NULL。`periods(id)` への外部キー |
@@ -55,7 +55,8 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 
 - サーバー側で Service Role のクライアント（`createAdminClient()`、`server-only`）を使う。Muse はログインした状態を持たず、RLS が効くクライアントでは 0 件になるため。既存の Study API の Bearer レーンと同じ方式（[`../operations.md`](../operations.md) §3）。
 - **必ず `.eq('user_id', <トークンの user_id>)` で絞り込む。**
-- 完了済みを除く：`status <> 'done'`（`todo` と `in-progress` などが残る）。
+- 完了済みを除く：`status <> 'done'`（`todo` / `in-progress` / `pending` などが残る）。
+- **`pending`（保留）は除外せずに返す。** 割り振るか、保留中として触れるだけにするかは Muse の側で `status` を見て判断する。
 - **全 Period** の未完了タスクを返す（今の Period に絞らない。Period の期間を返すので、Muse の側で判断できる）。
 - 並び順：
   1. `deadline` の昇順（期限なしは最後）
@@ -89,7 +90,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | :--- | :--- | :--- |
 | `id` | string (uuid) | |
 | `title` | string | |
-| `status` | string | DB の値そのまま（`todo` / `in-progress` など。`done` は含まれない） |
+| `status` | string | DB の値そのまま（`todo` / `in-progress` / `pending` など。`done` は含まれない）。`pending` は保留中のタスク |
 | `deadline` | string \| null | `YYYY-MM-DD`。期限なしは null |
 | `priority` | string \| null | `P0` / `P1` / `P2`。**`P0` が最優先**。未設定は null |
 | `estimated_minutes` | null | **常に null。** 見積もり時間の列を将来追加するときのための枠 |
