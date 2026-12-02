@@ -69,7 +69,8 @@ flowchart LR
   F --> G["マージ → docs/status.md を更新"]
 ```
 
-- **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`。
+- **例外：Muse 連携（[`muse/workflow.md`](./muse/workflow.md)）は役割を逆にする。** Claude Code が実装・ローカル検証・PR 作成・修正を行い、Antigravity がレビューする。マージがユーザーの明示的な指示のときだけなのは同じ。
+- **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`（Muse 連携は `feat/muse-XX-<slug>`）。
 - **PR 作成前のチェック**：`npm run lint` / `npm test`（Vitest）/ `npm run build` が通ること。
 - **PR の説明**には「変更内容」「確認手順」「設計書との対応箇所」を書く。
 - **自動レビュー**：PR の作成時と push のたびに `.github/workflows/claude-code-review.yml` が動く。PR のコメントに `@claude 〜して` と書くと `.github/workflows/claude.yml` が対応する。

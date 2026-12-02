@@ -11,6 +11,8 @@
 | 2 | [`operations.md`](./operations.md) | 本番 DB・マイグレーション・Vercel・開発フローなど、ずっと守るルール | 運用・環境・役割分担が変わったとき |
 | 3 | [`study/design.md`](./study/design.md) | Study 統合の設計（DB スキーマ・API・UI・実装上の注意） | 設計を変えたとき（実装と食い違ったら設計書を直す） |
 | 4 | [`study/workflow.md`](./study/workflow.md) | Step ごとのブランチ名・実装スコープ・検証項目 | Step の分け方やスコープを変えたとき |
+| 5 | [`muse/tasks-api.md`](./muse/tasks-api.md) | Muse（AI アシスタント）向けタスク読み取り API の仕様 | 仕様を変えたとき |
+| 6 | [`muse/workflow.md`](./muse/workflow.md) | Muse 連携の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 
 ## 書き分けのルール
 
