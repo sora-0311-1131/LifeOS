@@ -63,6 +63,8 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
   2. `priority` の昇順（`P0` → `P1` → `P2`、null は最後）
   3. `title` の昇順
 - Project / Goal / Period は外部キーの埋め込みで、名前付きで取得する。
+- **埋め込んだ Project / Goal / Period も持ち主を確かめる。** Service Role は埋め込み先でも RLS を無視し、外部キーは同じ持ち主であることを保証しない。そこで各埋め込みの `user_id` も読み、トークンの `user_id` と違えば null にする（`user_id` 自体はレスポンスに含めない）。2026-12-03 時点で、他のユーザーの行を指しているタスクは 0 件。
+- 並べ替えはサーバー側（`compareMuseTasks`）で行う。`priority` が `P0` / `P1` / `P2` 以外の値なら null と同じく最後。完全に同じ順位なら `id` 順にして、並びを毎回同じにする。
 
 ---
 
@@ -96,7 +98,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | `estimated_minutes` | null | **常に null。** 見積もり時間の列を将来追加するときのための枠 |
 | `project` | object \| null | `{ id, title }`。タスクに Project がなければ null |
 | `goal` | object \| null | `{ id, title }`。タスクに Goal がなければ null |
-| `period` | object | `{ id, name, start_date, end_date }`。全タスクに必ず付く |
+| `period` | object \| null | `{ id, name, start_date, end_date }`。全タスクに必ず付く（他のユーザーの Period を指しているときだけ null） |
 
 - タスクが 0 件なら `{"tasks":[]}`。
 - `notes` は返さない。

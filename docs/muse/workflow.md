@@ -83,7 +83,8 @@ flowchart LR
     - Project / Goal / Period を外部キーの埋め込みで名前付きで取得。
     - 並び順：`deadline` 昇順（null は最後）→ `priority` 昇順（null は最後）→ `title`。
     - 整形：`estimated_minutes: null` を付ける。`notes` は含めない。
-    - 失敗時は内部情報を含まない結果の型を返す（既存の `src/lib/study/study-service.ts` と同じ書き方）。
+    - 埋め込んだ Project / Goal / Period は `user_id` を確かめ、他のユーザーのものなら null にする。
+    - 失敗時は内部情報を含まない結果の型（`{ ok: false }`）を返す。
 - **検証（Vitest、偽のクライアント）**：`user_id` の条件が必ず付く、`done` を除く、並び順、整形の形、Project / Goal なしで null、DB エラーのメッセージが外に漏れない。
 
 ### Step 5：`GET /api/muse/tasks`
