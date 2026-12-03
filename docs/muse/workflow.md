@@ -40,8 +40,7 @@ flowchart LR
 | 3 | `feat/muse-03-proxy` | `/api/muse/*` が `/login` へリダイレクトされない | プロキシ |
 | 4 | `feat/muse-04-tasks-service` | タスクを取得して整形する処理（API の入口はまだ作らない） | サービス層 |
 | 5 | `feat/muse-05-tasks-route` | `GET /api/muse/tasks` を公開する | Route Handler |
-| 6 | `feat/muse-06-local-verify` | ローカルの curl で確認し、結果を docs に残す | docs |
-| — | （PR なし） | 本番で Muse から読めることを確認する | — |
+| 6 | `feat/muse-06-local-verify` | 本番で確認し、結果を docs に残す（Muse に設定するトークンで確かめる） | スクリプト・docs |
 
 どの Step も、それだけで `main` に入れて問題ない大きさにしている。
 
@@ -98,14 +97,27 @@ flowchart LR
     - 予期しない例外も 500 の固定文言にし、ログにはエラーの種類（`Error` など）だけを出す（メッセージに環境変数名などが入りうるため）。
 - **検証（Vitest、認証とサービスはモック）**：トークンなし → 401、不正なトークン → 401、`study:write` → 403、正しいトークン → 200、POST → 405、すべての応答に `no-store`、500 の本文が固定の文言。
 
-### Step 6：ローカルで確かめて結果を残す
+### Step 6：本番で確かめて結果を残す
+- **方針の変更（2026-12-03）**：ローカルではなく、本番（`https://lifeos-sora.vercel.app`）で確かめる。Step 5 は本番に反映済み。Muse に設定する本物のトークンでそのまま確かめるので、確認用のトークンを別に作って失効させる手間もない。もとの「本番確認（PR なし）」もこの Step にまとめる。
 - **内容**：
-  - ローカルの `next dev` に対する curl の手順を書く：トークンなし → 401、`study:write` のトークン → 403、`tasks:read` のトークン → 200 と JSON、`done` が含まれない、POST → 405、`-i` で `no-store` を確認。
-  - トークンの発行と curl の実行はユーザーが行う。トークンの値はエージェントにも docs にも出さない。
+  - 確認用のスクリプト `scripts/muse/verify-tasks-api.mjs` を追加（curl の代わり。このリポジトリには `jq` がないため Node で書く）。トークンの値とタスクのタイトルは出さず、ステータスコード・ヘッダー・件数と PASS / FAIL だけを出す。引数の URL を変えればローカルでも使える。
+  - トークンの発行とスクリプトの実行はユーザーが行う。トークンの値はエージェントにも docs にも出さない。
   - 結果を `docs/status.md` に記録。
-- **補足**：本番 DB のユーザーは 1 人なので、「他のユーザーのタスクが混ざらない」ことは Step 4 の Vitest（`user_id` の条件）で保証する。
+- **手順**：
+  1. 本番の `https://lifeos-sora.vercel.app/settings` にログインし、`tasks:read` **だけ**のトークンを 1 つ発行する（名前の例：`Muse`）。表示されたトークンはその場でコピーする（二度と表示されない）。
+  2. ターミナルで、トークンを画面にもシェルの履歴にも残さない形で読み込む（貼り付けても表示されない）：
 
-### 本番確認（PR なし）
-- Step 5 のマージ後、本番に反映されたら、ユーザーが本番用の `tasks:read` トークンを発行して Muse に設定する。
-- 毎朝のブリーフで実際に読めていることを確認する。
-- ローカルの確認に使ったトークンは失効させる。
+     ```bash
+     read -rs MUSE_TASKS_TOKEN && export MUSE_TASKS_TOKEN
+     ```
+  3. リポジトリのフォルダでスクリプトを実行する（WSL で `node` が見つからないときは `~/.nvm/versions/node/v26.13.0/bin/node` を使う）：
+
+     ```bash
+     node scripts/muse/verify-tasks-api.mjs https://lifeos-sora.vercel.app
+     ```
+  4. 出力（PASS / FAIL の一覧）を共有する。トークンの値は出ない。
+  5. 同じトークンを Muse に設定する（`Authorization: Bearer <token>`、URL は `https://lifeos-sora.vercel.app/api/muse/tasks`）。終わったら `unset MUSE_TASKS_TOKEN`。
+  6. 翌朝のブリーフで、Muse が実際にタスクを読めていることを確かめる。`/settings` の「最終利用」が更新されていれば、Muse から呼ばれている。
+- **確かめること**：トークンなし・不正なトークン → 401（本文は固定の文言、`no-store`）、`tasks:read` → 200・`no-store`・`{ tasks }` だけ・`done` なし・仕様のキーだけ（`notes` / `user_id` なし）・`estimated_minutes` が null・並び順、POST → 405・`Allow: GET`・`no-store`。
+- **省いた確認**：`study:write` のトークンで 403 になることは、本番では確かめない（Step 5 の Vitest で確認済み）。本番 DB のユーザーは 1 人なので、「他のユーザーのタスクが混ざらない」ことは Step 4 の Vitest（`user_id` の条件と埋め込みの持ち主の確認）で保証する。
+- **トークンの扱い**：漏れたら `/settings` で失効させ、発行し直して Muse の設定を差し替える。

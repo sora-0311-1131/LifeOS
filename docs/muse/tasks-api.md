@@ -55,6 +55,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 
 - サーバー側で Service Role のクライアント（`createAdminClient()`、`server-only`）を使う。Muse はログインした状態を持たず、RLS が効くクライアントでは 0 件になるため。既存の Study API の Bearer レーンと同じ方式（[`../operations.md`](../operations.md) §3）。
 - **必ず `.eq('user_id', <トークンの user_id>)` で絞り込む。**
+- `service_role` には `tasks` / `projects` / `goals` / `periods` の SELECT が必要（`supabase/migrations/20261203100000_grant_select_planning_tables_to_service_role.sql`、2026-12-03 に本番へ適用）。これがないと 500 になる。
 - 完了済みを除く：`status <> 'done'`（`todo` / `in-progress` / `pending` などが残る）。
 - **`pending`（保留）は除外せずに返す。** 割り振るか、保留中として触れるだけにするかは Muse の側で `status` を見て判断する。
 - **全 Period** の未完了タスクを返す（今の Period に絞らない。Period の期間を返すので、Muse の側で判断できる）。
