@@ -72,6 +72,7 @@ declare
   v_tasks_count integer;
   v_detached_projects jsonb;
   v_detached_tasks jsonb;
+  v_detached_sessions jsonb;
 begin
   if p_table_name is null or p_table_name not in (
     'periods',
@@ -188,7 +189,17 @@ begin
       into v_detached_tasks
       from updated_tasks;
 
-    v_detached := jsonb_build_object('tasks', v_detached_tasks);
+    -- Snapshot study_sessions before DELETE triggers ON DELETE SET NULL.
+    select coalesce(jsonb_agg(id order by id), '[]'::jsonb)
+      into v_detached_sessions
+      from public.study_sessions
+     where project_id = p_record_id
+       and user_id = p_user_id;
+
+    v_detached := jsonb_build_object(
+      'tasks', v_detached_tasks,
+      'study_sessions', v_detached_sessions
+    );
   elsif p_table_name = 'goals' then
     with updated_projects as (
       update public.projects
@@ -212,10 +223,27 @@ begin
       into v_detached_tasks
       from updated_tasks;
 
+    -- Snapshot study_sessions before DELETE triggers ON DELETE SET NULL.
+    select coalesce(jsonb_agg(id order by id), '[]'::jsonb)
+      into v_detached_sessions
+      from public.study_sessions
+     where goal_id = p_record_id
+       and user_id = p_user_id;
+
     v_detached := jsonb_build_object(
       'projects', v_detached_projects,
-      'tasks', v_detached_tasks
+      'tasks', v_detached_tasks,
+      'study_sessions', v_detached_sessions
     );
+  elsif p_table_name = 'tasks' then
+    -- Snapshot study_sessions before DELETE triggers ON DELETE SET NULL.
+    select coalesce(jsonb_agg(id order by id), '[]'::jsonb)
+      into v_detached_sessions
+      from public.study_sessions
+     where task_id = p_record_id
+       and user_id = p_user_id;
+
+    v_detached := jsonb_build_object('study_sessions', v_detached_sessions);
   end if;
 
   insert into public.planning_deleted_records (

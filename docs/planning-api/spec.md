@@ -165,7 +165,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
   | `table_name` | `tasks` など |
   | `record_id` | 消した行の `id` |
   | `data` | 消した行の全列（jsonb） |
-  | `detached` | 紐づけを外した子の一覧（jsonb。例：`{"tasks":["…"],"projects":["…"]}`）。戻すときに使う |
+  | `detached` | 紐づけを外した子・関連データの一覧（jsonb。例：`{"tasks":["…"],"projects":["…"],"study_sessions":["…"]}`）。戻すときに使う |
   | `deleted_at` | 削除した時刻 |
   | `token_id` | 削除に使ったトークンの `id`（`api_tokens` への FK は `ON DELETE SET NULL`。トークンを消しても退避した行は残す） |
 
@@ -177,9 +177,9 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 
 | リソース | 消すときの動き |
 | :--- | :--- |
-| tasks | そのまま消す（`study_sessions.task_id` は DB が null にする） |
-| projects | 子のタスクの `project_id` を null にしてから消す（`detached.tasks` に記録） |
-| goals | 子の Project とタスクの `goal_id` を null にしてから消す（`detached.projects` / `detached.tasks` に記録） |
+| tasks | 紐づいていた `study_sessions` の ID を `detached.study_sessions` に記録してから消す（`study_sessions.task_id` は DB の `ON DELETE SET NULL` で null になる） |
+| projects | 子のタスクの `project_id` を null にし、紐づいていた `study_sessions` の ID とあわせて `detached.tasks` / `detached.study_sessions` に記録してから消す（`study_sessions.project_id` は DB が null にする） |
+| goals | 子の Project とタスクの `goal_id` を null にし、紐づいていた `study_sessions` の ID とあわせて `detached.projects` / `detached.tasks` / `detached.study_sessions` に記録してから消す（`study_sessions.goal_id` は DB が null にする） |
 | non_goals / events | そのまま消す |
 | periods | 中身（Goal / Non-goal / Project / Task）が 1 つでもあれば **409** で消さない |
 
