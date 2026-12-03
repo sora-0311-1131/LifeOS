@@ -66,7 +66,8 @@ flowchart LR
 - **内容**：
   - `src/components/settings/ApiTokenManager.tsx` の発行フォームに、`study:write` / `study:read` / `tasks:read` のチェックボックスと短い説明を追加。
   - 初期状態は `study:write` だけチェックあり。1 つも選んでいないときは発行ボタンを押せない。
-  - 選んだ scope を `POST /api/settings/tokens` に送る。一覧の scope 表示は既存のまま使う。
+  - 選んだ scope を `POST /api/settings/tokens` に送る。発行後は scope の選択を初期状態に戻す。一覧の scope 表示は既存のまま使う。
+  - チェックの切り替えは `src/lib/api-tokens/scopes.ts` の `toggleScope`（並び順は `API_TOKEN_SCOPES` の順に固定）で行い、Vitest で確かめる。
 - **検証（ユーザーの実機）**：`tasks:read` だけのトークンを発行でき、一覧にその scope が出ること。確認に使ったトークンは失効させる。
 
 ### Step 3：プロキシの例外に `/api/muse/*` を追加
