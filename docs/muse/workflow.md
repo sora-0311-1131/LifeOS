@@ -72,9 +72,9 @@ flowchart LR
 
 ### Step 3：プロキシの例外に `/api/muse/*` を追加
 - **内容**：
-  - `src/utils/supabase/middleware.ts` の `isSelfAuthenticatedApiPath` に `/api/muse` を追加。Bearer ヘッダーがあるときはセッション更新を飛ばす。
+  - `src/utils/supabase/middleware.ts` の `isBearerCapableApiPath` に `/api/muse` を追加（`isSelfAuthenticatedApiPath` はこれを含むので、ログインしていなくても `/login` へリダイレクトされず、Bearer ヘッダーがあるときはセッション更新も飛ばす）。`/api/museum` のような似た名前のパスは対象にしない。
   - `/api/study` の挙動は変えない。
-- **検証**：ログインしていない状態で `/api/muse/xxx` にアクセスすると、`/login` へのリダイレクトではなく 404 になること（Route はまだない）。
+- **検証**：ログインしていない状態で `/api/muse/xxx` にアクセスすると、`/login` へのリダイレクトではなく 404 になること（Route はまだない）。Vitest（`@supabase/ssr` をモック）とローカルの `next dev` への curl で確かめる。
 
 ### Step 4：タスク取得のサービス層
 - **内容**：
