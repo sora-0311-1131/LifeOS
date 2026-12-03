@@ -7,16 +7,16 @@
 
 ## 進行ルール（このワークフロー共通）
 
-**Muse 連携と同じく、Claude Code が実装し、Antigravity がレビューする。**（通常の分担は [`../operations.md`](../operations.md) §5）
+**通常の分担（[`../operations.md`](../operations.md) §5）どおり、Antigravity が実装し、Claude Code がレビュー・本番 DB 適用・マージを行う。**
 
 ```mermaid
 flowchart LR
-  A["1. main 最新化 & ブランチ作成"] --> B["2. Claude Code が実装 & ローカル検証\n(lint / build / test)"]
-  B --> C["3. Claude Code が push & PR 作成"]
-  C --> D["4. Antigravity がレビュー"]
-  D -- 修正あり --> E["5. Claude Code が同じブランチで修正 & 再 push"]
+  A["1. main 最新化 & ブランチ作成"] --> B["2. Antigravity が実装 & ローカル検証\n(lint / build / test)"]
+  B --> C["3. Antigravity が push & PR 作成"]
+  C --> D["4. Claude Code がレビュー\n(claude-review + ローカル確認)"]
+  D -- 修正あり --> E["5. Antigravity が同じブランチで修正 & 再 push"]
   E --> D
-  D -- 承認 --> F["6. ユーザーの指示で Claude Code がマージ\n& docs/status.md 更新 & 次 Step へ"]
+  D -- 問題なし --> F{"6. ユーザーの指示で Claude Code がマージ\n(Step 2 は本番 DB 適用も)\n& docs/status.md 更新 & 次 Step へ"}
 ```
 
 - **ブランチ命名規則**：`feat/planning-XX-<slug>`（docs だけの Step は `docs/planning-XX-<slug>`）
@@ -42,7 +42,7 @@ flowchart LR
 | 6 | `feat/planning-06-goals` | `/api/planning/goals` | 同上 |
 | 7 | `feat/planning-07-periods` | `/api/planning/periods`（409 を含む） | 同上 |
 | 8 | `feat/planning-08-non-goals-events` | `/api/planning/non-goals` と `/api/planning/events` | 同上 |
-| 9 | `feat/planning-09-verify` | 本番で確かめて結果を残す（確認スクリプト） | スクリプト・docs |
+| — | （PR なし） | 本番で確認・記録（テスト用 Period で作成・更新・削除を確認、Muse にトークン設定） | — |
 
 どの Step も、それだけで `main` に入れて問題ない大きさにしている。Step 4 以降は、Step 1〜3 がマージされていることが前提。
 
@@ -51,8 +51,8 @@ flowchart LR
 ## ステップ詳細
 
 ### Step 0：仕様を `main` に入れる
-- **内容**：`docs/planning-api/spec.md` と `docs/planning-api/workflow.md` を新規作成。`docs/README.md`・`docs/operations.md`（役割の例外を計画系 API にも広げる）・`docs/status.md` を更新。
-- **完了条件**：Antigravity が仕様を読み、レビューの前提として合意していること。
+- **内容**：`docs/planning-api/spec.md` と `docs/planning-api/workflow.md` を新規作成。`docs/README.md`・`docs/operations.md`・`docs/status.md` を更新。
+- **完了条件**：Antigravity と Claude Code が仕様を共有し、以降の実装・レビューの前提として合意していること。
 
 ### Step 1：scope を追加して選べるようにする
 - **内容**：
@@ -86,7 +86,6 @@ flowchart LR
   - Step 8 non-goals / events：単純な CRUD。events は `updated_at` を更新し、`from` / `to` で絞り込める。
 - **検証（Vitest）**：401 / 403（テーブルごとの scope とまとめ用の両方）/ 404（他のユーザーの id）/ 400（各ルール）/ 201・200 の形 / 削除の応答と関数の呼び出し / 405 / すべてに `no-store` / 500 で内部情報が出ないこと。各 Step で、ローカルの `next dev` に tokenless の curl（401・405）も送る。
 
-### Step 9：本番で確かめて結果を残す
-- **内容**：`scripts/planning/verify-planning-api.mjs`（`scripts/muse/verify-tasks-api.mjs` と同じく、トークンの値と中身を出さない）。本番で、テスト用の Period を作り、その中で作成・更新・削除を一通り試して、最後に Period ごと片付ける（本物のデータには触れない）。
-- **手順**：ユーザーが本番で計画系の全 scope を持つトークンを発行し、スクリプトを実行して結果を共有する。結果を `docs/status.md` に記録。
-- **完了条件**：Muse に計画系の scope を持つトークンを設定し、実際に書き込めること。
+### 本番確認（PR なし）
+- **内容**：Step 8 のマージ・本番反映後、本番でテスト用の Period を作り、その中だけで作成・更新・削除を一通り試して最後に Period ごと片付ける（本物のデータには触れない）。確認用スクリプトの PR は作らない。
+- **手順**：ユーザーが本番で計画系の scope を持つトークンを発行して Muse に設定し、実際に書き込めることを確認する。結果を `docs/status.md` に記録する。

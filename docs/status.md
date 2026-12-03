@@ -98,11 +98,11 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 
 ### 計画系 API（Period / Goal / Non-goal / Project / Task / Event の読み書き）
 
-外部のツール（Muse など）から、API トークンで計画系のデータを読み書きするための `/api/planning/*`。仕様は [`planning-api/spec.md`](./planning-api/spec.md)、Step の詳細は [`planning-api/workflow.md`](./planning-api/workflow.md)。**Claude Code が実装し、Antigravity がレビューする。** Study と YPT の凍結（§0）には影響しない。
+外部のツール（Muse など）から、API トークンで計画系のデータを読み書きするための `/api/planning/*`。仕様は [`planning-api/spec.md`](./planning-api/spec.md)、Step の詳細は [`planning-api/workflow.md`](./planning-api/workflow.md)。**通常どおり Antigravity が実装し、Claude Code がレビュー・本番 DB 適用・マージを行う。** Study と YPT の凍結（§0）には影響しない。
 
 | Step | 内容 | 状態 |
 | :--- | :--- | :--- |
-| 0 | 仕様・ワークフローを docs に追加 | 🔄 PR #62（Antigravity のレビュー待ち） |
+| 0 | 仕様・ワークフローを docs に追加 | 🔄 PR #62（Claude レビュー待ち） |
 | 1 | scope の追加（まとめ用とテーブルごと）・発行画面 | 未着手 |
 | 2 | DB の変更（`service_role` の GRANT・退避用テーブル・削除用の関数）※本番適用はユーザーの承認後 | 未着手 |
 | 3 | プロキシの例外と共通の部品 | 未着手 |
@@ -111,7 +111,7 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 6 | `/api/planning/goals` | 未着手 |
 | 7 | `/api/planning/periods` | 未着手 |
 | 8 | `/api/planning/non-goals`・`/api/planning/events` | 未着手 |
-| 9 | 本番で確認・記録（Muse に計画系の scope を持つトークンを設定） | 未着手 |
+| — | 本番で確認・記録（テスト用 Period で作成・更新・削除を確認、Muse にトークン設定） | 未着手 |
 
 ---
 
