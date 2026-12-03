@@ -26,6 +26,7 @@
 
 - マイグレーションファイルは `supabase/migrations/` に置く。**本番への適用は Claude Code が Supabase MCP（`apply_migration`）で行う**か、SQL Editor から手動で行う。
 - **`supabase db push` は使わない。** リポジトリのファイル名と Supabase 側の履歴のバージョン番号が一致していないため、同じマイグレーションを二重に適用しようとする。
+- **Supabase の GitHub 連携（Branching / PR の「Supabase Preview」チェック）は使わない。** `db push` と同じ理由で、連携が流すマイグレーションは失敗する（`MIGRATIONS_FAILED` になっていた）うえ、設定によっては main への push で本番にマイグレーションを流そうとする。2026-12-03 に連携を外した。もう一度つなぐ場合は、先にファイル名と履歴番号をそろえること。
 
   | リポジトリのファイル | Supabase 側の履歴 |
   | :--- | :--- |
