@@ -90,7 +90,7 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | :--- | :--- | :--- |
 | 0 | 仕様・ワークフロー・役割の入れ替えを docs に追加 | ✅ PR #54 |
 | 1 | トークン API が `tasks:read` を受け付ける | ✅ PR #56 |
-| 2 | `/settings` で scope を選んで発行 | 🔄 Antigravity のレビュー待ち（`feat/muse-02-scope-ui`）。画面の実機確認はユーザー |
+| 2 | `/settings` で scope を選んで発行 | 🔄 PR #57（Antigravity のレビュー待ち）。画面の実機確認はユーザー |
 | 3 | プロキシの例外に `/api/muse/*` を追加 | 未着手 |
 | 4 | タスク取得のサービス層 | 未着手 |
 | 5 | `GET /api/muse/tasks` | 未着手 |
