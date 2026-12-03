@@ -93,7 +93,7 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 2 | `/settings` で scope を選んで発行 | ✅ PR #57（画面の実機確認は未実施） |
 | 3 | プロキシの例外に `/api/muse/*` を追加 | ✅ PR #58 |
 | 4 | タスク取得のサービス層 | ✅ PR #59 |
-| 5 | `GET /api/muse/tasks` | 🔄 Antigravity のレビュー待ち（`feat/muse-05-tasks-route`） |
+| 5 | `GET /api/muse/tasks` | 🔄 PR #60（Antigravity のレビュー待ち） |
 | 6 | ローカルの curl で確認・記録 | 未着手 |
 | — | 本番で Muse から読めることを確認（ユーザーがトークンを発行・設定） | 未着手 |
 
