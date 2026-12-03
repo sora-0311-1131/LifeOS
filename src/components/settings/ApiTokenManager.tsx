@@ -11,6 +11,12 @@ import {
   AlertTriangle,
   X,
 } from 'lucide-react';
+import {
+  API_TOKEN_SCOPES,
+  DEFAULT_API_TOKEN_SCOPES,
+  toggleScope,
+  type ApiTokenScope,
+} from '@/lib/api-tokens/scopes';
 import type { ApiTokenSummary } from '@/types/study';
 
 interface CreatedTokenState {
@@ -18,6 +24,13 @@ interface CreatedTokenState {
   name: string;
   rawToken: string;
 }
+
+/** Short, user-facing description of each scope shown next to its checkbox. */
+const SCOPE_DESCRIPTIONS: Record<ApiTokenScope, string> = {
+  'study:write': '打刻・編集（iOS ショートカット / NFC）',
+  'study:read': 'Study の読み取り',
+  'tasks:read': 'タスクの読み取り（Muse など）',
+};
 
 const SESSION_EXPIRED_MESSAGE =
   'セッションの有効期限が切れました。ページを再読み込みするか、再ログインしてください。';
@@ -67,6 +80,9 @@ export default function ApiTokenManager() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [newTokenName, setNewTokenName] = useState('');
+  const [selectedScopes, setSelectedScopes] = useState<ApiTokenScope[]>(() => [
+    ...DEFAULT_API_TOKEN_SCOPES,
+  ]);
   const [createdToken, setCreatedToken] = useState<CreatedTokenState | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +111,7 @@ export default function ApiTokenManager() {
   const handleCreateToken = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmedName = newTokenName.trim();
-    if (!trimmedName) return;
+    if (!trimmedName || selectedScopes.length === 0) return;
 
     setError(null);
     setSuccessMessage(null);
@@ -106,7 +122,7 @@ export default function ApiTokenManager() {
       const res = await fetch('/api/settings/tokens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmedName }),
+        body: JSON.stringify({ name: trimmedName, scopes: selectedScopes }),
       });
       const data = await readJson(res);
 
@@ -117,6 +133,8 @@ export default function ApiTokenManager() {
 
       const token = data.token as ApiTokenSummary | undefined;
       setNewTokenName('');
+      // Reset to the default so the next token is not issued with extra scopes by accident.
+      setSelectedScopes([...DEFAULT_API_TOKEN_SCOPES]);
       // The one-time banner itself confirms issuance, so no separate success message here.
       setCreatedToken({
         id: token?.id,
@@ -198,7 +216,7 @@ export default function ApiTokenManager() {
             API トークン（ショートカット・外部連携）
           </h2>
           <p className="text-xs text-neutral-500">
-            iOS ショートカットや NFC タグから Study タイマー等を操作するための Bearer トークンを管理します
+            iOS ショートカット・NFC タグ・外部連携（Muse など）で使う Bearer トークンを管理します。用途に必要な権限（scope）だけを選んで発行してください
           </p>
         </div>
       </div>
@@ -269,29 +287,69 @@ export default function ApiTokenManager() {
       )}
 
       {/* Issue new token form */}
-      <form onSubmit={handleCreateToken} className="flex flex-col sm:flex-row gap-3">
-        <input
-          type="text"
-          value={newTokenName}
-          onChange={(e) => setNewTokenName(e.target.value)}
-          maxLength={100}
-          placeholder="トークン名（例: iPhone NFC / 自宅デスクタグ）"
-          className="flex-1 px-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-        />
-        <button
-          type="submit"
-          disabled={isCreating || !newTokenName.trim()}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
-        >
-          {isCreating ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <>
-              <Plus className="w-4 h-4" />
-              トークンを発行
-            </>
+      <form onSubmit={handleCreateToken} className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            value={newTokenName}
+            onChange={(e) => setNewTokenName(e.target.value)}
+            maxLength={100}
+            placeholder="トークン名（例: iPhone NFC / Muse）"
+            className="flex-1 px-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+          />
+          <button
+            type="submit"
+            disabled={isCreating || !newTokenName.trim() || selectedScopes.length === 0}
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+          >
+            {isCreating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <>
+                <Plus className="w-4 h-4" />
+                トークンを発行
+              </>
+            )}
+          </button>
+        </div>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
+            権限（scope）
+          </legend>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+            {API_TOKEN_SCOPES.map((scope) => {
+              const checked = selectedScopes.includes(scope);
+              return (
+                <label
+                  key={scope}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                    checked
+                      ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'
+                      : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={isCreating}
+                    onChange={() => setSelectedScopes((prev) => toggleScope(prev, scope))}
+                    className="w-4 h-4 accent-blue-600"
+                  />
+                  <code className="font-mono font-semibold text-neutral-900 dark:text-white">
+                    {scope}
+                  </code>
+                  <span className="text-neutral-500">{SCOPE_DESCRIPTIONS[scope]}</span>
+                </label>
+              );
+            })}
+          </div>
+          {selectedScopes.length === 0 && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              scope を 1 つ以上選んでください。
+            </p>
           )}
-        </button>
+        </fieldset>
       </form>
 
       {/* Issued tokens list */}

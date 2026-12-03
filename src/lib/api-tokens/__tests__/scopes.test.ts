@@ -4,6 +4,7 @@ import {
   DEFAULT_API_TOKEN_SCOPES,
   isApiTokenScope,
   parseRequestedScopes,
+  toggleScope,
 } from '../scopes';
 
 describe('API_TOKEN_SCOPES', () => {
@@ -78,5 +79,35 @@ describe('parseRequestedScopes', () => {
     ['number', 1],
   ])('rejects a non-array value (%s)', (_label, raw) => {
     expect(parseRequestedScopes(raw)).toEqual({ ok: false });
+  });
+});
+
+describe('toggleScope', () => {
+  it('adds an unselected scope', () => {
+    expect(toggleScope(['study:write'], 'tasks:read')).toEqual(['study:write', 'tasks:read']);
+  });
+
+  it('removes a selected scope', () => {
+    expect(toggleScope(['study:write', 'tasks:read'], 'study:write')).toEqual(['tasks:read']);
+  });
+
+  it('can remove the last scope (the UI blocks issuing with none)', () => {
+    expect(toggleScope(['study:write'], 'study:write')).toEqual([]);
+  });
+
+  it('keeps the canonical order regardless of click order', () => {
+    expect(toggleScope(['tasks:read'], 'study:write')).toEqual(['study:write', 'tasks:read']);
+  });
+
+  it('does not mutate the input array', () => {
+    const current = ['study:write'] as const;
+    const next = toggleScope(current, 'tasks:read');
+    expect(current).toEqual(['study:write']);
+    expect(next).not.toBe(current);
+  });
+
+  it('produces values that parseRequestedScopes accepts as-is', () => {
+    const selected = toggleScope(toggleScope([], 'tasks:read'), 'study:read');
+    expect(parseRequestedScopes(selected)).toEqual({ ok: true, scopes: selected });
   });
 });

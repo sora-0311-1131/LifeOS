@@ -19,6 +19,23 @@ export function isApiTokenScope(value: unknown): value is ApiTokenScope {
   return typeof value === 'string' && ALLOWED_SCOPE_SET.has(value);
 }
 
+/**
+ * Toggles `scope` in `current` for the settings UI.
+ * Always returns a new array in the canonical `API_TOKEN_SCOPES` order (no duplicates).
+ */
+export function toggleScope(
+  current: readonly ApiTokenScope[],
+  scope: ApiTokenScope
+): ApiTokenScope[] {
+  const next = new Set(current);
+  if (next.has(scope)) {
+    next.delete(scope);
+  } else {
+    next.add(scope);
+  }
+  return API_TOKEN_SCOPES.filter((s) => next.has(s));
+}
+
 export type ParseScopesResult =
   | { ok: true; scopes: ApiTokenScope[] }
   | { ok: false };
