@@ -13,9 +13,14 @@ function isUnderPath(pathname: string, prefix: string): boolean {
  * API routes that accept Bearer token authentication:
  * - `/api/study/*`: NFC / iOS Shortcuts (Bearer) in addition to browser cookies
  * - `/api/muse/*`: Muse (AI assistant), Bearer only (see docs/muse/tasks-api.md)
+ * - `/api/planning/*`: Planning API, Bearer only (see docs/planning-api/spec.md)
  */
 export function isBearerCapableApiPath(pathname: string): boolean {
-  return isUnderPath(pathname, '/api/study') || isUnderPath(pathname, '/api/muse');
+  return (
+    isUnderPath(pathname, '/api/study') ||
+    isUnderPath(pathname, '/api/muse') ||
+    isUnderPath(pathname, '/api/planning')
+  );
 }
 
 /**
