@@ -29,32 +29,53 @@ function isLoginRedirect(res: Response): boolean {
 }
 
 describe('isBearerCapableApiPath', () => {
-  it.each(['/api/study', '/api/study/status', '/api/muse', '/api/muse/tasks'])(
-    'accepts %s',
-    (path) => {
-      expect(isBearerCapableApiPath(path)).toBe(true);
-    }
-  );
+  it.each([
+    '/api/study',
+    '/api/study/status',
+    '/api/muse',
+    '/api/muse/tasks',
+    '/api/planning',
+    '/api/planning/tasks',
+    '/api/planning/non-goals',
+    '/api/planning/tasks/123',
+  ])('accepts %s', (path) => {
+    expect(isBearerCapableApiPath(path)).toBe(true);
+  });
 
-  it.each(['/api/museum', '/api/muse-tasks', '/api/studying', '/api/settings/tokens', '/muse', '/tasks'])(
-    'rejects %s',
-    (path) => {
-      expect(isBearerCapableApiPath(path)).toBe(false);
-    }
-  );
+  it.each([
+    '/api/museum',
+    '/api/muse-tasks',
+    '/api/studying',
+    '/api/planning-x',
+    '/api/planning_tasks',
+    '/api/settings/tokens',
+    '/muse',
+    '/planning',
+    '/tasks',
+  ])('rejects %s', (path) => {
+    expect(isBearerCapableApiPath(path)).toBe(false);
+  });
 });
 
 describe('isSelfAuthenticatedApiPath', () => {
-  it.each(['/api/muse/tasks', '/api/study/status', '/api/settings/tokens', '/api/settings/tokens/abc'])(
-    'treats %s as self-authenticated',
+  it.each([
+    '/api/muse/tasks',
+    '/api/study/status',
+    '/api/planning',
+    '/api/planning/tasks',
+    '/api/planning/periods/123',
+    '/api/settings/tokens',
+    '/api/settings/tokens/abc',
+  ])('treats %s as self-authenticated', (path) => {
+    expect(isSelfAuthenticatedApiPath(path)).toBe(true);
+  });
+
+  it.each(['/api/museum', '/api/planning-x', '/planning', '/tasks', '/settings'])(
+    'does not treat %s as self-authenticated',
     (path) => {
-      expect(isSelfAuthenticatedApiPath(path)).toBe(true);
+      expect(isSelfAuthenticatedApiPath(path)).toBe(false);
     }
   );
-
-  it.each(['/api/museum', '/tasks', '/settings'])('does not treat %s as self-authenticated', (path) => {
-    expect(isSelfAuthenticatedApiPath(path)).toBe(false);
-  });
 });
 
 describe('updateSession', () => {
@@ -99,5 +120,27 @@ describe('updateSession', () => {
 
     expect(isLoginRedirect(res)).toBe(false);
     expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it('skips the cookie session refresh for /api/planning/* with a Bearer header', async () => {
+    const res = await updateSession(
+      request('/api/planning/tasks', { authorization: 'Bearer test-token' })
+    );
+
+    expect(isLoginRedirect(res)).toBe(false);
+    expect(mocks.createServerClient).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it('does not redirect an unauthenticated /api/planning/* request without a header to /login', async () => {
+    const res = await updateSession(request('/api/planning/tasks'));
+
+    expect(isLoginRedirect(res)).toBe(false);
+  });
+
+  it('still redirects a look-alike path such as /api/planning-x to /login', async () => {
+    const res = await updateSession(request('/api/planning-x'));
+
+    expect(isLoginRedirect(res)).toBe(true);
   });
 });
