@@ -12,10 +12,19 @@ import {
   X,
 } from 'lucide-react';
 import {
-  API_TOKEN_SCOPES,
   DEFAULT_API_TOKEN_SCOPES,
+  PLANNING_ACTIONS,
+  PLANNING_RESOURCE_SCOPES,
+  PLANNING_RESOURCES,
+  PLANNING_SUMMARY_SCOPES,
+  STUDY_SCOPES,
+  planningResourceScope,
   toggleScope,
   type ApiTokenScope,
+  type PlanningAction,
+  type PlanningResource,
+  type PlanningSummaryScope,
+  type StudyScope,
 } from '@/lib/api-tokens/scopes';
 import type { ApiTokenSummary } from '@/types/study';
 
@@ -25,11 +34,28 @@ interface CreatedTokenState {
   rawToken: string;
 }
 
-/** Short, user-facing description of each scope shown next to its checkbox. */
-const SCOPE_DESCRIPTIONS: Record<ApiTokenScope, string> = {
+/** Short, user-facing description of each top-level scope shown next to its checkbox. */
+const PROMINENT_SCOPE_DESCRIPTIONS: Record<StudyScope | PlanningSummaryScope, string> = {
   'study:write': '打刻・編集（iOS ショートカット / NFC）',
   'study:read': 'Study の読み取り',
-  'tasks:read': 'タスクの読み取り（Muse など）',
+  'planning:read': '計画系すべての読み取り（6テーブル）',
+  'planning:write': '計画系すべての作成・更新（6テーブル）',
+  'planning:delete': '計画系すべての削除（6テーブル）',
+};
+
+const PLANNING_RESOURCE_LABELS: Record<PlanningResource, string> = {
+  periods: 'Period（期間）',
+  goals: 'Goal（目標）',
+  non_goals: 'Non-goal（やらないこと）',
+  projects: 'Project',
+  tasks: 'Task',
+  events: 'Event',
+};
+
+const PLANNING_ACTION_LABELS: Record<PlanningAction, string> = {
+  read: '読み取り',
+  write: '作成・更新',
+  delete: '削除',
 };
 
 const SESSION_EXPIRED_MESSAGE =
@@ -313,37 +339,136 @@ export default function ApiTokenManager() {
           </button>
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 mb-1.5">
+        <fieldset className="space-y-3">
+          <legend className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
             権限（scope）
           </legend>
-          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-            {API_TOKEN_SCOPES.map((scope) => {
-              const checked = selectedScopes.includes(scope);
-              return (
-                <label
-                  key={scope}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
-                    checked
-                      ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'
-                      : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={isCreating}
-                    onChange={() => setSelectedScopes((prev) => toggleScope(prev, scope))}
-                    className="w-4 h-4 accent-blue-600"
-                  />
-                  <code className="font-mono font-semibold text-neutral-900 dark:text-white">
-                    {scope}
-                  </code>
-                  <span className="text-neutral-500">{SCOPE_DESCRIPTIONS[scope]}</span>
-                </label>
-              );
-            })}
+
+          {/* Study & Planning summary scopes (prominent) */}
+          <div className="space-y-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+              {STUDY_SCOPES.map((scope) => {
+                const checked = selectedScopes.includes(scope);
+                return (
+                  <label
+                    key={scope}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'
+                        : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={isCreating}
+                      onChange={() => setSelectedScopes((prev) => toggleScope(prev, scope))}
+                      className="w-4 h-4 accent-blue-600"
+                    />
+                    <code className="font-mono font-semibold text-neutral-900 dark:text-white">
+                      {scope}
+                    </code>
+                    <span className="text-neutral-500">{PROMINENT_SCOPE_DESCRIPTIONS[scope]}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-medium text-neutral-500">計画系（まとめ）</p>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+                {PLANNING_SUMMARY_SCOPES.map((scope) => {
+                  const checked = selectedScopes.includes(scope);
+                  return (
+                    <label
+                      key={scope}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'
+                          : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={isCreating}
+                        onChange={() => setSelectedScopes((prev) => toggleScope(prev, scope))}
+                        className="w-4 h-4 accent-blue-600"
+                      />
+                      <code className="font-mono font-semibold text-neutral-900 dark:text-white">
+                        {scope}
+                      </code>
+                      <span className="text-neutral-500">
+                        {PROMINENT_SCOPE_DESCRIPTIONS[scope]}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
           </div>
+
+          {/* Collapsible per-table planning scopes (18 scopes) */}
+          <details className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/40">
+            <summary className="px-3.5 py-2.5 text-xs font-medium text-neutral-700 dark:text-neutral-300 cursor-pointer select-none flex items-center justify-between gap-2">
+              <span>詳細（テーブルごとの権限・18個）</span>
+              {selectedScopes.some((s) =>
+                (PLANNING_RESOURCE_SCOPES as readonly string[]).includes(s)
+              ) && (
+                <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-[11px] font-semibold">
+                  {
+                    selectedScopes.filter((s) =>
+                      (PLANNING_RESOURCE_SCOPES as readonly string[]).includes(s)
+                    ).length
+                  }
+                  件選択中
+                </span>
+              )}
+            </summary>
+            <div className="px-3.5 pb-3.5 pt-1 space-y-2 border-t border-neutral-200/80 dark:border-neutral-800/80">
+              {PLANNING_RESOURCES.map((resource) => (
+                <div
+                  key={resource}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 border-b last:border-b-0 border-neutral-200/60 dark:border-neutral-800/60"
+                >
+                  <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300 min-w-44">
+                    {PLANNING_RESOURCE_LABELS[resource]}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {PLANNING_ACTIONS.map((action) => {
+                      const scope = planningResourceScope(resource, action);
+                      const checked = selectedScopes.includes(scope);
+                      return (
+                        <label
+                          key={scope}
+                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'
+                              : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={isCreating}
+                            onChange={() => setSelectedScopes((prev) => toggleScope(prev, scope))}
+                            className="w-3.5 h-3.5 accent-blue-600"
+                          />
+                          <code className="font-mono font-semibold text-neutral-900 dark:text-white">
+                            {scope}
+                          </code>
+                          <span className="text-[11px] text-neutral-500">
+                            {PLANNING_ACTION_LABELS[action]}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+
           {selectedScopes.length === 0 && (
             <p className="text-xs text-red-600 dark:text-red-400">
               scope を 1 つ以上選んでください。

@@ -56,13 +56,13 @@ describe('GET /api/muse/tasks authentication', () => {
     expect(mocks.listOpenTasks).not.toHaveBeenCalled();
   });
 
-  it('requires the tasks:read scope', async () => {
+  it('requires tasks:read or planning:read scope', async () => {
     mocks.resolveStudyAuth.mockResolvedValue({ ok: false, status: 401, error: 'x' });
 
     await GET(getRequest(bearer));
 
     expect(mocks.resolveStudyAuth).toHaveBeenCalledWith(expect.any(Request), {
-      requiredScope: 'tasks:read',
+      requiredScopes: ['tasks:read', 'planning:read'],
     });
   });
 
@@ -94,7 +94,7 @@ describe('GET /api/muse/tasks authentication', () => {
     expect(await res.json()).toEqual({ error: 'Unauthorized' });
   });
 
-  it('returns a fixed 403 body for a token without tasks:read (e.g. study:write)', async () => {
+  it('returns a fixed 403 body for a token without tasks:read or planning:read (e.g. study:write)', async () => {
     mocks.resolveStudyAuth.mockResolvedValue({
       ok: false,
       status: 403,
@@ -136,6 +136,25 @@ describe('GET /api/muse/tasks success', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(await res.json()).toEqual({ tasks: [TASK] });
     expect(mocks.listOpenTasks).toHaveBeenCalledWith(ADMIN_CLIENT, 'user-1');
+  });
+
+  it('returns 200 when authorized with planning:read', async () => {
+    mocks.resolveStudyAuth.mockResolvedValue({
+      ok: true,
+      userId: 'user-1',
+      method: 'bearer',
+      tokenId: 'token-2',
+      scopes: ['planning:read'],
+    });
+    mocks.listOpenTasks.mockResolvedValue({ ok: true, tasks: [TASK] });
+
+    const res = await GET(getRequest(bearer));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ tasks: [TASK] });
+    expect(mocks.resolveStudyAuth).toHaveBeenCalledWith(expect.any(Request), {
+      requiredScopes: ['tasks:read', 'planning:read'],
+    });
   });
 
   it('returns an empty list as { tasks: [] }', async () => {

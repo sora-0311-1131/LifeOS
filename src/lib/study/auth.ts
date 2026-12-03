@@ -25,8 +25,39 @@ export interface StudyAuthFailure {
 export type StudyAuthResult = StudyAuthSuccess | StudyAuthFailure;
 
 export interface ResolveStudyAuthOptions {
-  /** Optional scope required when authenticating via Personal API Token (e.g. 'study:write'). */
+  /** Optional single scope required when authenticating via Personal API Token (e.g. 'study:write'). */
   requiredScope?: string;
+  /** Optional list of allowed scopes when authenticating via Personal API Token (passes if ANY matches, or '*'). */
+  requiredScopes?: readonly string[];
+}
+
+/**
+ * Checks whether a token's granted scopes satisfy `requiredScope` / `requiredScopes`.
+ * When neither option is provided, any scope list is accepted.
+ */
+export function hasRequiredScope(
+  grantedScopes: readonly string[],
+  options?: ResolveStudyAuthOptions
+): boolean {
+  const hasSingle = Boolean(options?.requiredScope);
+  const hasList = options?.requiredScopes !== undefined;
+
+  if (!hasSingle && !hasList) {
+    return true;
+  }
+  if (grantedScopes.includes('*')) {
+    return true;
+  }
+
+  const allowed: string[] = [];
+  if (options?.requiredScope) {
+    allowed.push(options.requiredScope);
+  }
+  if (options?.requiredScopes) {
+    allowed.push(...options.requiredScopes);
+  }
+
+  return allowed.some((scope) => grantedScopes.includes(scope));
 }
 
 /**
@@ -79,11 +110,7 @@ export async function resolveStudyAuth(
     }
 
     const scopes: string[] = Array.isArray(tokenRow.scopes) ? tokenRow.scopes : [];
-    if (
-      options?.requiredScope &&
-      !scopes.includes(options.requiredScope) &&
-      !scopes.includes('*')
-    ) {
+    if (!hasRequiredScope(scopes, options)) {
       return {
         ok: false,
         status: 403,
