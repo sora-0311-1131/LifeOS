@@ -15,6 +15,8 @@
 | 6 | [`muse/workflow.md`](./muse/workflow.md) | Muse 連携の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 | 7 | [`planning-api/spec.md`](./planning-api/spec.md) | 計画系 API（Period / Goal / Non-goal / Project / Task / Event の読み書き）の仕様 | 仕様を変えたとき |
 | 8 | [`planning-api/workflow.md`](./planning-api/workflow.md) | 計画系 API の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
+| 9 | [`mcp/spec.md`](./mcp/spec.md) | MCP サーバー（`/api/mcp`、計画系 6 リソース）の仕様 | 仕様を変えたとき |
+| 10 | [`mcp/workflow.md`](./mcp/workflow.md) | MCP サーバーの Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 
 ## 書き分けのルール
 

@@ -1,7 +1,7 @@
 # 現在地と残タスク
 
 > 進捗はこのファイルだけで管理します。PR をマージしたとき・本番 DB に適用したとき・残タスクが増減したときは、その作業の PR の中でここを更新してください。
-> 最終更新: 2026-12-03（計画系 API Step 0〜8 完了、本番疎通確認中）
+> 最終更新: 2026-12-03（MCP サーバー Step 0：仕様とワークフローを追加）
 
 ---
 
@@ -112,6 +112,18 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 7 | `/api/planning/periods` | ✅ PR #69 |
 | 8 | `/api/planning/non-goals`・`/api/planning/events` | ✅ PR #70 |
 | — | 本番で確認・記録（テスト用 Period で作成・更新・削除を確認、Muse にトークン設定） | 一部確認済み（2026-12-03 に本番で `periods` 4 件・`goals` 1 件・`projects` 22 件・`tasks` 25 件の GET 200 を確認。`non-goals` / `events` と作成・更新・削除は本番デプロイ反映後に確認） |
+
+### MCP サーバー（`/api/mcp`）
+
+外部 AI クライアント（Antigravity / Claude Code / Claude Desktop / Gemini CLI 等）から Personal API Token（Bearer）で計画系 6 リソースを読み書きするためのリモート MCP サーバー（Phase 1・DB 変更なし）。仕様は [`mcp/spec.md`](./mcp/spec.md)、Step の詳細は [`mcp/workflow.md`](./mcp/workflow.md)。**通常どおり Antigravity が実装し、Claude Code がレビュー・マージを行う。** Study と YPT の凍結（§0）には影響しない。
+
+| Step | 内容 | 状態 |
+| :--- | :--- | :--- |
+| 0 | 仕様・ワークフローを docs に追加 | 🔄 PR 作成（本 PR） |
+| 1 | Proxy 例外（`/api/mcp`）・Bearer 専用認証・プロトコル層 | 未着手 |
+| 2 | 計画系 6 リソース（30 ツール）の定義・scope 制御・ディスパッチ | 未着手 |
+| 3 | `POST /api/mcp` Route Handler と統合検証 | 未着手 |
+| — | 本番で確認・記録（外部 AI クライアントから接続し、読み取りとテスト用 Period 内 CRUD を確認） | 未着手 |
 
 ---
 
