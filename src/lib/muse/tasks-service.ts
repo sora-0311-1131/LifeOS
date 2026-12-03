@@ -112,10 +112,15 @@ export function toMuseTask(row: RawTaskRow, userId: string): MuseTask | null {
   };
 }
 
-const PRIORITY_RANK: Record<string, number> = { P0: 0, P1: 1, P2: 2 };
+// A Map (not an object literal) so values such as 'toString' never hit Object.prototype.
+const PRIORITY_RANK: ReadonlyMap<string, number> = new Map([
+  ['P0', 0],
+  ['P1', 1],
+  ['P2', 2],
+]);
 
 function priorityRank(priority: string | null): number {
-  return priority !== null && priority in PRIORITY_RANK ? PRIORITY_RANK[priority] : Infinity;
+  return (priority !== null ? PRIORITY_RANK.get(priority) : undefined) ?? Infinity;
 }
 
 /**

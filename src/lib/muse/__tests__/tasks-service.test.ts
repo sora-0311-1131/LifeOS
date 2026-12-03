@@ -282,6 +282,19 @@ describe('compareMuseTasks', () => {
     expect(sorted.map((t) => t.id)).toEqual(['p2', 'x']);
   });
 
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])(
+    'treats an Object.prototype name (%s) as an unknown priority',
+    (name) => {
+      const sorted = [
+        task({ id: 'x', priority: name }),
+        task({ id: 'p2', priority: 'P2' }),
+        task({ id: 'none', priority: null }),
+      ].sort(compareMuseTasks);
+
+      expect(sorted.map((t) => t.id)).toEqual(['p2', 'none', 'x']);
+    }
+  );
+
   it('breaks full ties by id for a deterministic order', () => {
     const sorted = [task({ id: 'b' }), task({ id: 'a' })].sort(compareMuseTasks);
 
