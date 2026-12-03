@@ -61,20 +61,22 @@
 
 ---
 
-## 5. 開発フロー（Antigravity と Claude Code の使い分け）
+## 5. 開発フロー（Claude Code と Antigravity の使い分け）
 
 ```mermaid
 flowchart LR
-  A["Antigravity で実装<br/>（lint・test・build を通す）"] --> B["PR を作成"]
+  A["Claude Code で実装<br/>（lint・test・build を通す）"] --> B["PR を作成"]
   B --> C["GitHub の自動レビュー<br/>（claude-review）"]
-  C --> D["Claude Code が PR をレビュー"]
-  D -- 指摘あり --> E["Antigravity が同じブランチに修正コミット"]
+  C --> D["Antigravity が PR をレビュー"]
+  D -- 指摘あり --> E["Claude Code が同じブランチに修正コミット"]
   E --> C
   D -- 問題なし --> F{"ユーザーがマージを指示"}
   F --> G["マージ → docs/status.md を更新"]
 ```
 
-- **例外：Muse 連携（[`muse/workflow.md`](./muse/workflow.md)）は役割を逆にした（完了済み）。** Claude Code が実装・ローカル検証・PR 作成・修正を行い、Antigravity がレビューした。計画系 API（[`planning-api/workflow.md`](./planning-api/workflow.md)）および MCP サーバー（[`mcp/workflow.md`](./mcp/workflow.md)）は通常どおり Antigravity が実装し、Claude Code がレビュー・本番 DB 適用・マージを行う。
+- **2026-12-03 から、Claude Code が実装し、Antigravity がレビューする分担にした**（Antigravity の利用枠を、実装より軽いレビューに回すため。MCP サーバーの Step 1 から）。Claude Code は実装・ローカル検証・PR 作成・修正に加えて、これまでどおり本番 DB の適用と、ユーザーの指示でのマージを行う。
+  - Antigravity の利用枠が足りないときは、GitHub の `claude-review` とユーザーの判断でレビューの代わりにする。**書いた Claude Code 自身のレビューだけではマージしない。**
+  - これまでの分担の記録：Muse 連携は Claude Code が実装・Antigravity がレビュー、計画系 API は Antigravity が実装・Claude Code がレビュー（どちらも完了済み）。
 - **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`（Muse 連携は `feat/muse-XX-<slug>`、計画系 API は `feat/planning-XX-<slug>`、MCP サーバーは `feat/mcp-XX-<slug>`）。
 - **PR 作成前のチェック**：`npm run lint` / `npm test`（Vitest）/ `npm run build` が通ること。
 - **PR の説明**には「変更内容」「確認手順」「設計書との対応箇所」を書く。

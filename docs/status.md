@@ -115,7 +115,7 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 
 ### MCP サーバー（`/api/mcp`）
 
-外部 AI クライアント（Antigravity / Claude Code / Claude Desktop / Gemini CLI 等）から Personal API Token（Bearer）で計画系 6 リソースを読み書きするためのリモート MCP サーバー（Phase 1・DB 変更なし）。仕様は [`mcp/spec.md`](./mcp/spec.md)、Step の詳細は [`mcp/workflow.md`](./mcp/workflow.md)。**通常どおり Antigravity が実装し、Claude Code がレビュー・マージを行う。** Study と YPT の凍結（§0）には影響しない。
+外部 AI クライアント（Antigravity / Claude Code / Claude Desktop / Gemini CLI 等）から Personal API Token（Bearer）で計画系 6 リソースを読み書きするためのリモート MCP サーバー（Phase 1・DB 変更なし）。仕様は [`mcp/spec.md`](./mcp/spec.md)、Step の詳細は [`mcp/workflow.md`](./mcp/workflow.md)。**2026-12-03 から Claude Code が実装し、Antigravity がレビューする（[`operations.md`](./operations.md) §5）。** マージはユーザーの指示で Claude Code が行う。 Study と YPT の凍結（§0）には影響しない。
 
 | Step | 内容 | 状態 |
 | :--- | :--- | :--- |
