@@ -89,6 +89,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | DELETE | `/api/planning/<resource>/:id` | delete | 200 `{ "deleted": { "id": "...", "archive_id": "..." } }` |
 
 - キーの名前：一覧は複数形（`tasks`、`non_goals`）、1 件は単数形（`task`、`non_goal`）。
+- `:id` が uuid の形式でなければ、DB に問い合わせずに **404**（Postgres の `22P02` エラーを 500 にしない）。
 - 上の表にないメソッドは `405`、`Allow` ヘッダーに使えるメソッドを入れる。
 - **すべての応答**に `Cache-Control: no-store`。
 
@@ -103,6 +104,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | `from` / `to` | events | `date` がこの範囲（両端を含む、`YYYY-MM-DD`）のものだけ |
 
 - 知らないパラメータや形式の違う値は 400。
+- events で `from` > `to` のときは 400（空の一覧にはしない）。
 - 並び順：periods は `start_date` の降順、events は `date` の昇順、ほかは `deadline` の昇順（期限なしは最後）→ `priority`（`P0` が先、null は最後）→ `title` → `id`。
 - 件数の上限は設けない（個人のデータで量が少ないため）。増えてきたらページングを足す。
 
@@ -130,6 +132,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 - **`id` / `user_id` / `created_at` / `updated_at` は指定できない**（`events.updated_at` は更新時に API が今の時刻を入れる）。
 - **表にない項目が含まれていたら 400**（タイプミスや想定外の書き込みを黙って無視しない）。
 - `PATCH` は送った項目だけを変える。必須でない項目は `null` を送ると空にできる。必須の項目に `null` は 400。
+- **項目が 1 つもない `PATCH`（`{}`）は 400**（何も変えずに 200 を返さない）。
 
 ### 値のルール
 
@@ -164,11 +167,11 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
   | `data` | 消した行の全列（jsonb） |
   | `detached` | 紐づけを外した子の一覧（jsonb。例：`{"tasks":["…"],"projects":["…"]}`）。戻すときに使う |
   | `deleted_at` | 削除した時刻 |
-  | `token_id` | 削除に使ったトークンの `id` |
+  | `token_id` | 削除に使ったトークンの `id`（`api_tokens` への FK は `ON DELETE SET NULL`。トークンを消しても退避した行は残す） |
 
   - RLS を有効にし、`authenticated` には自分の行の SELECT だけを許す（`anon` は `revoke all`）。書き込みは `service_role` だけ。
   - 退避した行はずっと残す。戻すのは今のところ手作業（Claude Code が SQL で戻す）。
-- **退避・紐づけの解除・削除は 1 つのトランザクションで行う**（途中で失敗したら全部取り消す）。supabase-js からはトランザクションを張れないので、Postgres の関数（RPC）にして、API から呼ぶ（Step 2）。関数の中でも `user_id` で絞り込む。
+- **退避・紐づけの解除・削除は 1 つのトランザクションで行う**（途中で失敗したら全部取り消す）。supabase-js からはトランザクションを張れないので、Postgres の関数（RPC）にして、API から呼ぶ（Step 2）。関数の中でも `user_id` で絞り込む。`security definer` にする場合は `SET search_path = public, pg_temp` を付ける。
 
 ### リソースごとの動き
 
