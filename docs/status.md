@@ -106,8 +106,8 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 1 | scope の追加（まとめ用とテーブルごと）・発行画面 | ✅ PR #63 |
 | 2 | DB の変更（`service_role` の GRANT・退避用テーブル・削除用の関数） | ✅ PR #64（本番適用 2026-12-03・履歴 `20261203071448`） |
 | 3 | プロキシの例外と共通の部品 | ✅ PR #65 |
-| 4 | `/api/planning/tasks` | 未着手 |
-| 5 | `/api/planning/projects` | 未着手 |
+| 4 | `/api/planning/tasks` | ✅ PR #66 |
+| 5 | `/api/planning/projects` | ✅ PR #68 |
 | 6 | `/api/planning/goals` | 未着手 |
 | 7 | `/api/planning/periods` | 未着手 |
 | 8 | `/api/planning/non-goals`・`/api/planning/events` | 未着手 |
