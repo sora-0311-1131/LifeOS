@@ -95,6 +95,7 @@ flowchart LR
     - Service Role で Step 4 の処理を呼び、`{ tasks }` を返す。
     - POST / PUT / PATCH / DELETE は 405 と `Allow: GET`。
     - すべての応答に `Cache-Control: no-store`。
+    - 予期しない例外も 500 の固定文言にし、ログにはエラーの種類（`Error` など）だけを出す（メッセージに環境変数名などが入りうるため）。
 - **検証（Vitest、認証とサービスはモック）**：トークンなし → 401、不正なトークン → 401、`study:write` → 403、正しいトークン → 200、POST → 405、すべての応答に `no-store`、500 の本文が固定の文言。
 
 ### Step 6：ローカルで確かめて結果を残す
