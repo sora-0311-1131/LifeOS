@@ -12,7 +12,8 @@
 
 | テーブル | `authenticated`（ログインユーザー）に許可していること | 備考 |
 | :--- | :--- | :--- |
-| `goals` / `non_goals` / `periods` / `projects` / `tasks` / `events` | 自分の行に対して全操作 | 計画系。2026-11-28 に `anon` のポリシー・権限を削除済み。`service_role` は `tasks` / `projects` / `goals` / `periods` に **SELECT だけ**（2026-12-03 に付与。それまで SELECT がなく、Service Role での読み取りが失敗していた） |
+| `goals` / `non_goals` / `periods` / `projects` / `tasks` / `events` | 自分の行に対して全操作 | 計画系。2026-11-28 に `anon` のポリシー・権限を削除済み。`service_role` は 6 テーブルすべてに SELECT / INSERT / UPDATE / DELETE（2026-12-03 に計画系 API Step 2 で付与。その前は SELECT だけ、さらに前は SELECT もなく Service Role での読み取りが失敗していた） |
+| `planning_deleted_records` | **自分の行の SELECT だけ** | 計画系 API の削除時の退避先（2026-12-03 作成）。書き込みは `service_role` の SELECT / INSERT だけで、UPDATE / DELETE は付けていない（退避した行はずっと残す）。削除は関数 `delete_planning_record` で行い、実行権限は `service_role` だけ |
 | `api_tokens` | **SELECT（`token_hash` 以外の列のみ）と DELETE だけ** | INSERT と UPDATE は `service_role` のみ |
 | `study_settings` | 自分の行に対して全操作 | `updated_at` はトリガーで自動更新 |
 | `study_categories` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
@@ -32,6 +33,7 @@
   | `20261127153000_revoke_rls_auto_enable_execute.sql` | `20261127062137` |
   | `20261127170000_drop_anon_policies_on_planning_tables.sql` | `20261128135903` |
   | `20261203100000_grant_select_planning_tables_to_service_role.sql` | `20261203005519` |
+  | `20261203120000_planning_api_grants_archive_and_delete_rpc.sql` | `20261203071448` |
 
   `20261008133300_create_events.sql` と `add_rls_policies.sql` は、履歴に残らない形で手動適用されたもの。新しく適用したら、この表に 1 行足す。
 - 本番には `ensure_rls` というイベントトリガーがあり、`public` に作ったテーブルは **RLS が自動で有効になる**。ポリシーを書き忘れると誰も読み書きできないテーブルになる。
