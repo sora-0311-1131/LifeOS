@@ -110,7 +110,7 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 5 | `/api/planning/projects` | ✅ PR #68 |
 | 6 | `/api/planning/goals` | ✅ PR #67 |
 | 7 | `/api/planning/periods` | ✅ PR #69 |
-| 8 | `/api/planning/non-goals`・`/api/planning/events` | 未着手 |
+| 8 | `/api/planning/non-goals`・`/api/planning/events` | ✅ PR #70 |
 | — | 本番で確認・記録（テスト用 Period で作成・更新・削除を確認、Muse にトークン設定） | 未着手 |
 
 ---
