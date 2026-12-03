@@ -58,7 +58,7 @@ flowchart LR
 
 ### Step 1：トークン API が `tasks:read` を受け付ける
 - **内容**：
-  - `src/app/api/settings/tokens/route.ts` の `ALLOWED_SCOPES` に `tasks:read` を追加。scope 指定なしの既定値は `study:write` のまま。
+  - 許可する scope の一覧と入力チェックを `src/lib/api-tokens/scopes.ts` に切り出し（Step 2 の画面でも使う）、`tasks:read` を追加。`src/app/api/settings/tokens/route.ts` はそれを使う。scope 指定なしの既定値は `study:write` のまま。
 - **検証（Vitest）**：許可していない scope → 400、空の配列 → 400、`tasks:read` のみ → 受け付ける、指定なし → `study:write`、重複は 1 つにまとめる。
 - **完了条件**：既存の Study API の scope チェックに影響がないこと（`study:write` のトークンで Start / Stop がこれまでどおり動く）。
 

@@ -114,7 +114,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 
 ## 7. トークンの scope を選べるようにする
 
-- `src/app/api/settings/tokens/route.ts` の `ALLOWED_SCOPES` に `tasks:read` を足す。scope を指定しないときの既定値は、今と同じ `study:write`。
+- 許可する scope の一覧と入力チェックは `src/lib/api-tokens/scopes.ts`（`API_TOKEN_SCOPES` / `parseRequestedScopes`）にまとめ、`src/app/api/settings/tokens/route.ts` から使う。`server-only` に依存しないので、`/settings` の画面からも同じ一覧を使える。`tasks:read` を足す。scope を指定しないときの既定値は、今と同じ `study:write`。
 - `/settings`（`src/components/settings/ApiTokenManager.tsx`）の発行フォームに、scope のチェックボックスを付ける。
 
 | scope | 用途 |

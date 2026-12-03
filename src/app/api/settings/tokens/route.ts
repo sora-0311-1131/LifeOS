@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { parseRequestedScopes } from '@/lib/api-tokens/scopes';
 import { hashApiToken, unauthorizedJson } from '@/lib/study/auth';
 import type { ApiTokenSummary } from '@/types/study';
 import { createAdminClient } from '@/utils/supabase/admin';
@@ -10,8 +11,6 @@ const API_TOKEN_SUMMARY_COLUMNS =
   'id, name, token_prefix, scopes, last_used_at, revoked_at, created_at';
 
 const MAX_TOKEN_NAME_LENGTH = 100;
-const ALLOWED_SCOPES = new Set(['study:write', 'study:read']);
-const DEFAULT_SCOPES = ['study:write'];
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -116,20 +115,14 @@ export async function POST(request: Request) {
     );
   }
 
-  let scopes = DEFAULT_SCOPES;
-  if (rawScopes !== undefined) {
-    if (
-      !Array.isArray(rawScopes) ||
-      rawScopes.length === 0 ||
-      !rawScopes.every((s): s is string => typeof s === 'string' && ALLOWED_SCOPES.has(s))
-    ) {
-      return NextResponse.json(
-        { error: 'Invalid scopes specified' },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
-    }
-    scopes = Array.from(new Set(rawScopes));
+  const parsedScopes = parseRequestedScopes(rawScopes);
+  if (!parsedScopes.ok) {
+    return NextResponse.json(
+      { error: 'Invalid scopes specified' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
+  const { scopes } = parsedScopes;
 
   const { rawToken, tokenPrefix } = generateRawApiToken();
   const tokenHash = hashApiToken(rawToken);
