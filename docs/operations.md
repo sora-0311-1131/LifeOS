@@ -12,7 +12,7 @@
 
 | テーブル | `authenticated`（ログインユーザー）に許可していること | 備考 |
 | :--- | :--- | :--- |
-| `goals` / `non_goals` / `periods` / `projects` / `tasks` / `events` | 自分の行に対して全操作 | 計画系。2026-11-28 に `anon` のポリシー・権限を削除済み |
+| `goals` / `non_goals` / `periods` / `projects` / `tasks` / `events` | 自分の行に対して全操作 | 計画系。2026-11-28 に `anon` のポリシー・権限を削除済み。`service_role` は `tasks` / `projects` / `goals` / `periods` に **SELECT だけ**（2026-12-03 に付与。それまで SELECT がなく、Service Role での読み取りが失敗していた） |
 | `api_tokens` | **SELECT（`token_hash` 以外の列のみ）と DELETE だけ** | INSERT と UPDATE は `service_role` のみ |
 | `study_settings` | 自分の行に対して全操作 | `updated_at` はトリガーで自動更新 |
 | `study_categories` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
@@ -31,6 +31,7 @@
   | `20261127134700_create_study_and_api_tokens.sql` | `20261127062008` |
   | `20261127153000_revoke_rls_auto_enable_execute.sql` | `20261127062137` |
   | `20261127170000_drop_anon_policies_on_planning_tables.sql` | `20261128135903` |
+  | `20261203100000_grant_select_planning_tables_to_service_role.sql` | `20261203005519` |
 
   `20261008133300_create_events.sql` と `add_rls_policies.sql` は、履歴に残らない形で手動適用されたもの。新しく適用したら、この表に 1 行足す。
 - 本番には `ensure_rls` というイベントトリガーがあり、`public` に作ったテーブルは **RLS が自動で有効になる**。ポリシーを書き忘れると誰も読み書きできないテーブルになる。
@@ -43,6 +44,7 @@
 
 - `SUPABASE_SERVICE_ROLE_KEY` に **`NEXT_PUBLIC_` を絶対に付けない**（付けるとブラウザに漏れる）。新しい API キー方式では Secret key（`sb_secret_...`）がこれにあたる。
 - Service Role のクライアント（`src/utils/supabase/admin.ts`）は先頭に `import 'server-only'` を書き、クライアントコンポーネントから読み込めないようにする。
+- **Service Role で新しいテーブルを読み書きするときは、`service_role` にそのテーブルの権限（GRANT）があるかを本番 DB で確かめる。** RLS を無視できても、GRANT がなければ失敗する（`tasks` などで実際に起きた。`select grantee, privilege_type from information_schema.role_table_grants where table_name = '…'`）。単体テストは Supabase をモックにしているので、これは捕まえられない。
 - Service Role は RLS を無視するので、使う場所では**必ず `.eq('user_id', userId)` で絞り込む**。Study API では `getStudySupabaseClient(auth)` を使い、Bearer トークンのときだけ Service Role、Cookie のときは RLS が効く通常のクライアントにする。
 
 ---
