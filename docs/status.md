@@ -1,7 +1,7 @@
 # 現在地と残タスク
 
 > 進捗はこのファイルだけで管理します。PR をマージしたとき・本番 DB に適用したとき・残タスクが増減したときは、その作業の PR の中でここを更新してください。
-> 最終更新: 2026-12-03（Muse 連携 Step 6：本番で Muse から 200 を確認、PR レビュー待ち）
+> 最終更新: 2026-12-03（Muse 連携 完了。計画系 API Step 0：仕様とワークフローを追加）
 
 ---
 
@@ -94,7 +94,24 @@ AI アシスタント Muse が毎朝のブリーフで未完了タスクを読�
 | 3 | プロキシの例外に `/api/muse/*` を追加 | ✅ PR #58 |
 | 4 | タスク取得のサービス層 | ✅ PR #59 |
 | 5 | `GET /api/muse/tasks` | ✅ PR #60（本物のトークンでの確認は Step 6） |
-| 6 | 本番で確認・記録（Muse に設定したトークンで確かめる） | 🔄 PR #61（Antigravity のレビュー待ち）。**2026-12-03 に本番で Muse から 200 を確認**（未完了 12 件）。途中の 500 は `service_role` に `tasks` などの SELECT がなかったことが原因で、同日 GRANT を本番 DB に適用（`20261203005519`）。Muse のモーニングブリーフは 2026-12-04 の朝から稼働 |
+| 6 | 本番で確認・記録（Muse に設定したトークンで確かめる） | ✅ PR #61。**2026-12-03 に本番で Muse から 200 を確認**（未完了 12 件）。途中の 500 は `service_role` に `tasks` などの SELECT がなかったことが原因で、同日 GRANT を本番 DB に適用（`20261203005519`）。Muse のモーニングブリーフは 2026-12-04 の朝から稼働 |
+
+### 計画系 API（Period / Goal / Non-goal / Project / Task / Event の読み書き）
+
+外部のツール（Muse など）から、API トークンで計画系のデータを読み書きするための `/api/planning/*`。仕様は [`planning-api/spec.md`](./planning-api/spec.md)、Step の詳細は [`planning-api/workflow.md`](./planning-api/workflow.md)。**通常どおり Antigravity が実装し、Claude Code がレビュー・本番 DB 適用・マージを行う。** Study と YPT の凍結（§0）には影響しない。
+
+| Step | 内容 | 状態 |
+| :--- | :--- | :--- |
+| 0 | 仕様・ワークフローを docs に追加 | ✅ PR #62 |
+| 1 | scope の追加（まとめ用とテーブルごと）・発行画面 | 未着手 |
+| 2 | DB の変更（`service_role` の GRANT・退避用テーブル・削除用の関数）※本番適用はユーザーの承認後 | 未着手 |
+| 3 | プロキシの例外と共通の部品 | 未着手 |
+| 4 | `/api/planning/tasks` | 未着手 |
+| 5 | `/api/planning/projects` | 未着手 |
+| 6 | `/api/planning/goals` | 未着手 |
+| 7 | `/api/planning/periods` | 未着手 |
+| 8 | `/api/planning/non-goals`・`/api/planning/events` | 未着手 |
+| — | 本番で確認・記録（テスト用 Period で作成・更新・削除を確認、Muse にトークン設定） | 未着手 |
 
 ---
 

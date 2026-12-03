@@ -13,6 +13,8 @@
 | 4 | [`study/workflow.md`](./study/workflow.md) | Step ごとのブランチ名・実装スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 | 5 | [`muse/tasks-api.md`](./muse/tasks-api.md) | Muse（AI アシスタント）向けタスク読み取り API の仕様 | 仕様を変えたとき |
 | 6 | [`muse/workflow.md`](./muse/workflow.md) | Muse 連携の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
+| 7 | [`planning-api/spec.md`](./planning-api/spec.md) | 計画系 API（Period / Goal / Non-goal / Project / Task / Event の読み書き）の仕様 | 仕様を変えたとき |
+| 8 | [`planning-api/workflow.md`](./planning-api/workflow.md) | 計画系 API の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 
 ## 書き分けのルール
 
