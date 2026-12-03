@@ -38,6 +38,7 @@ describe('isBearerCapableApiPath', () => {
     '/api/planning/tasks',
     '/api/planning/non-goals',
     '/api/planning/tasks/123',
+    '/api/mcp',
   ])('accepts %s', (path) => {
     expect(isBearerCapableApiPath(path)).toBe(true);
   });
@@ -48,6 +49,8 @@ describe('isBearerCapableApiPath', () => {
     '/api/studying',
     '/api/planning-x',
     '/api/planning_tasks',
+    '/api/mcp-x',
+    '/api/mcpx',
     '/api/settings/tokens',
     '/muse',
     '/planning',
@@ -64,13 +67,14 @@ describe('isSelfAuthenticatedApiPath', () => {
     '/api/planning',
     '/api/planning/tasks',
     '/api/planning/periods/123',
+    '/api/mcp',
     '/api/settings/tokens',
     '/api/settings/tokens/abc',
   ])('treats %s as self-authenticated', (path) => {
     expect(isSelfAuthenticatedApiPath(path)).toBe(true);
   });
 
-  it.each(['/api/museum', '/api/planning-x', '/planning', '/tasks', '/settings'])(
+  it.each(['/api/museum', '/api/planning-x', '/api/mcp-x', '/planning', '/tasks', '/settings'])(
     'does not treat %s as self-authenticated',
     (path) => {
       expect(isSelfAuthenticatedApiPath(path)).toBe(false);
@@ -140,6 +144,26 @@ describe('updateSession', () => {
 
   it('still redirects a look-alike path such as /api/planning-x to /login', async () => {
     const res = await updateSession(request('/api/planning-x'));
+
+    expect(isLoginRedirect(res)).toBe(true);
+  });
+
+  it('skips the cookie session refresh for /api/mcp with a Bearer header', async () => {
+    const res = await updateSession(request('/api/mcp', { authorization: 'Bearer test-token' }));
+
+    expect(isLoginRedirect(res)).toBe(false);
+    expect(mocks.createServerClient).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it('does not redirect an unauthenticated /api/mcp request without a header to /login', async () => {
+    const res = await updateSession(request('/api/mcp'));
+
+    expect(isLoginRedirect(res)).toBe(false);
+  });
+
+  it('still redirects a look-alike path such as /api/mcp-x to /login', async () => {
+    const res = await updateSession(request('/api/mcp-x'));
 
     expect(isLoginRedirect(res)).toBe(true);
   });
