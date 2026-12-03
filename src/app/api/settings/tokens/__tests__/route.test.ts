@@ -77,9 +77,35 @@ describe('POST /api/settings/tokens scopes', () => {
     );
   });
 
+  it('issues a token with planning summary scopes', async () => {
+    const scopes = ['planning:read', 'planning:write', 'planning:delete'];
+    const res = await POST(postRequest({ name: 'Muse Full', scopes }));
+
+    expect(res.status).toBe(201);
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ scopes }));
+    expect((await res.json()).token.scopes).toEqual(scopes);
+  });
+
+  it('issues a token with per-table planning scopes', async () => {
+    const scopes = [
+      'periods:read',
+      'goals:write',
+      'non_goals:delete',
+      'projects:read',
+      'tasks:write',
+      'events:delete',
+    ];
+    const res = await POST(postRequest({ name: 'Shortcut', scopes }));
+
+    expect(res.status).toBe(201);
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ scopes }));
+    expect((await res.json()).token.scopes).toEqual(scopes);
+  });
+
   it.each([
     ['an empty array', []],
-    ['an unknown scope', ['tasks:write']],
+    ['an unknown scope', ['tasks:admin']],
+    ['a hyphenated resource scope', ['non-goals:read']],
     ['a wildcard', ['*']],
     ['a non-array', 'tasks:read'],
   ])('returns 400 for %s without inserting', async (_label, scopes) => {

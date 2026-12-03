@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequiredPlanningScopes } from '@/lib/api-tokens/scopes';
 import { listOpenTasks } from '@/lib/muse/tasks-service';
 import { resolveStudyAuth } from '@/lib/study/auth';
 import { createAdminClient } from '@/utils/supabase/admin';
@@ -8,11 +9,11 @@ import { createAdminClient } from '@/utils/supabase/admin';
  * Read-only list of the token owner's open tasks for Muse (AI assistant).
  * Spec: docs/muse/tasks-api.md
  *
- * - Bearer only: a Personal API Token with the `tasks:read` scope. Browser cookies are never used.
+ * - Bearer only: a Personal API Token with the `tasks:read` or `planning:read` scope. Browser cookies are never used.
  * - Error bodies are fixed strings; no token, SQL, stack trace, key or env var name is returned or logged.
  */
 
-const REQUIRED_SCOPE = 'tasks:read';
+const REQUIRED_SCOPES = getRequiredPlanningScopes('tasks', 'read');
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
 
@@ -32,7 +33,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const auth = await resolveStudyAuth(request, { requiredScope: REQUIRED_SCOPE });
+    const auth = await resolveStudyAuth(request, { requiredScopes: REQUIRED_SCOPES });
     if (!auth.ok) {
       return auth.status === 403 ? forbidden() : unauthorized();
     }
