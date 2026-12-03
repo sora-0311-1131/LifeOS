@@ -41,18 +41,21 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 | JSON パース失敗 | 400 | `-32700`（`Parse error`） | `id: null` |
 | 配列（バッチリクエスト） | 400 | `-32600`（`Invalid Request`） | 複数書き込みを 1 リクエストに混ぜる事故を防ぐためバッチ非対応 |
 | `jsonrpc !== "2.0"` または `method` が不正 | 400 | `-32600`（`Invalid Request`） | `id` が取得できれば引き継ぐ、なければ `null` |
+| `id` が `null`・文字列でも数値でもない | 400 | `-32600`（`Invalid Request`） | `id` は文字列か数値だけ（JSON-RPC 2.0） |
+| 本文が 1 MB を超える | 413 | HTTP JSON `{"error":"Payload Too Large"}` | パースする前に止める |
 | Notification（`id` が存在しない） | 202 | ボディ空（`Accepted`） | 例：`notifications/initialized`, `notifications/cancelled` |
 | 未知の `method` | 200 | `-32601`（`Method not found`） | リクエストの `id` を返す |
-| 認証・トークン不備（ヘッダー無し・不正・失効） | 401 | HTTP JSON `{"error":"Unauthorized"}` | JSON-RPC 処理より先に認証を検証 |
+| 認証・トークン不備（ヘッダー無し・不正・失効） | 401 | HTTP JSON `{"error":"Unauthorized"}` | JSON-RPC 処理より先に認証を検証。`WWW-Authenticate` ヘッダーは Phase 1 では付けない（Phase 2 の OAuth 対応で決める） |
 
 ### 対応 JSON-RPC メソッド
 
 1. `initialize`
-   - サーバー対応プロトコルバージョンとして `"2025-03-26"` を返す（クライアントが別バージョンを提示した場合も MCP 仕様に従いサーバーが対応するバージョンを返す）。
+   - 対応するプロトコルバージョンは `"2025-06-18"` と `"2025-03-26"`。クライアントが求めた `protocolVersion` がこのどちらかならそれをそのまま返し、それ以外（未知・欠落）なら最新の `"2025-06-18"` を返す（MCP のバージョン交渉）。
+   - `2025-06-18` 以降のクライアントは、`initialize` の後のリクエストに `MCP-Protocol-Version` ヘッダーを付けてくる。Stateless なので値の突き合わせはせず、**ヘッダーがあっても無くても拒否しない**。
    - 応答例：
      ```json
      {
-       "protocolVersion": "2025-03-26",
+       "protocolVersion": "2025-06-18",
        "capabilities": {
          "tools": { "listChanged": false }
        },
@@ -89,6 +92,7 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 - トークンの検証には既存の `resolveStudyAuth(request)`（`src/lib/study/auth.ts`）を利用する。
   - **実装上の重要注意**：MCP では `initialize` / `ping` / `tools/list` 等を通すため、`resolveStudyAuth(request)` を **`requiredScope` / `requiredScopes` を指定せずに** 呼び出して `userId`・`tokenId`・`scopes` を取得する（`requiredScopes: []` のように空配列を渡すと `hasRequiredScope` が `false` になり `403` で拒否されるため、オプション自体を省略すること）。
 - トークンが不正・失効している場合は HTTP `401 {"error":"Unauthorized"}` を返す。
+- `resolveStudyAuth` が成功しても、**`method` が `'bearer'` でなければ 401** にする（計画系 API の `authenticatePlanningRequest` と同じ。ヘッダーの事前チェックと合わせて、Cookie セッションに戻らないことを二重に守る）。
 - 有効なトークンであっても、計画系 scope を 1 つも持っていないトークン（例：`study:write` のみのトークン）は HTTP `200` の範囲で `initialize` / `ping` には応答し、`tools/list` は空配列 `tools: []`、`tools/call` はすべて `Forbidden` とする（不要な情報漏洩を防ぐため）。
 
 ### ツール単位の認可（`hasPlanningScope`）
@@ -135,18 +139,24 @@ Step の分け方と検証項目は [`workflow.md`](./workflow.md)、進捗は [
 
 ### 入力スキーマ・バリデーション・削除仕様
 
+- **各ツールの `inputSchema`**（JSON Schema）は、`type: "object"`・`properties`・`required`・**`additionalProperties: false`** を必ず付ける。
+  - `required`：`get_*` / `update_*` / `delete_*` は `id`。`create_*` は [`../planning-api/spec.md`](../planning-api/spec.md) §6 の「作成で必須」の項目（例：`create_task` は `period_id` と `title`）。`list_*` は空。
+  - 値の型も書く（uuid・日付・title は `string`、null を許す項目は `["string", "null"]`、`status` / `priority` は `enum`）。
+  - スキーマはクライアントが引数を組み立てるための手がかり。**サーバー側の入力チェックは今までどおり行う**（スキーマに頼らず、知らない項目や型の違いは 400 相当のツールエラーにする）。
+
 各ツールの入力項目・フィルタ条件・値のルール・参照先の持ち主チェック・削除時の退避と紐づけ解除・応答オブジェクトの形式は、[`../planning-api/spec.md`](../planning-api/spec.md) §5〜§7 に完全準拠する。
 
 - **共通**：
   - 未知のパラメータ / 未知のフィールドはすべて拒否（Bad Request 相当のツールエラー）し、黙って無視しない。
   - `user_id` は入力で受け付けず、応答にも含めない。`notes` は応答に含める。
   - `get_*` / `update_*` / `delete_*` は必須引数 `id`（uuid 文字列）を取る。uuid 形式でない場合・存在しない場合・他ユーザー所有の場合は `Not Found` を返す（存在有無を区別しない）。
-- **`list_*` のフィルタ引数**：
+- **`list_*` のフィルタ引数**：REST と同じく、**値はすべて文字列**（配列は受け付けない）。
+  - 実装：引数のオブジェクトの値がすべて文字列であることを確かめてから（文字列でない値・`null`・配列があれば Bad Request）、`URLSearchParams` に詰めて、既存の一覧用チェック（`validateTaskListQuery` など）にそのまま渡す。REST と挙動がずれない。
   - `list_periods`：引数なし（`{}` のみ、`start_date` 降順）。
-  - `list_goals`：`period_id`（uuid）、`status`（`todo` / `in-progress` / `done` の単一・カンマ区切り・または配列）。
+  - `list_goals`：`period_id`（uuid）、`status`（`todo` / `in-progress` / `done` をカンマ区切りの文字列で。例：`"todo,in-progress"`）。
   - `list_non_goals`：`period_id`（uuid）。
-  - `list_projects`：`period_id`（uuid）、`goal_id`（uuid）、`status`（`todo` / `in-progress` / `pending` / `done` の単一・カンマ区切り・または配列）。
-  - `list_tasks`：`period_id`（uuid）、`project_id`（uuid）、`goal_id`（uuid）、`status`（`todo` / `in-progress` / `pending` / `done` の単一・カンマ区切り・または配列）。
+  - `list_projects`：`period_id`（uuid）、`goal_id`（uuid）、`status`（`todo` / `in-progress` / `pending` / `done` をカンマ区切りの文字列で。例：`"todo,in-progress"`）。
+  - `list_tasks`：`period_id`（uuid）、`project_id`（uuid）、`goal_id`（uuid）、`status`（`todo` / `in-progress` / `pending` / `done` をカンマ区切りの文字列で。例：`"todo,in-progress"`）。
   - `list_events`：`from` / `to`（`YYYY-MM-DD`、`from > to` は Bad Request）。
 - **`create_*` / `update_*`**：
   - 計画系サービス層のバリデーション（`validate*Input` / `parse*Input` 等）をそのまま通す。

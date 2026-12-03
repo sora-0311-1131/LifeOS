@@ -55,14 +55,16 @@ Step 3 の実装は Step 1・Step 2 が `main` にマージされていること
 - **検証（Vitest）**：
   - `isBearerCapableApiPath('/api/mcp') === true` / `isBearerCapableApiPath('/api/mcp-x') === false`
   - Bearer ヘッダー無し・不正形式・失効トークンで 401、`no-store` 付与、内部エラー非漏洩
-  - JSON パースエラー（`-32700`）、バッチ配列・`jsonrpc` 不正（`-32600`）、Notification（202 空ボディ）、`initialize`（`protocolVersion: "2025-03-26"`）、`ping`、未知メソッド（`-32601`）、`tools/call` 引数不正（`-32602`）
+  - JSON パースエラー（`-32700`）、バッチ配列・`jsonrpc` 不正・`id: null`（`-32600`）、1 MB を超える本文（413）、Notification（202 空ボディ）、`initialize` のバージョン交渉（`2025-06-18` / `2025-03-26` はそのまま返し、それ以外は `2025-06-18`）、`MCP-Protocol-Version` ヘッダーの有無で拒否しない、`ping`、未知メソッド（`-32601`）、`tools/call` 引数不正（`-32602`）
+  - 認証が成功しても `method` が `bearer` でなければ 401
 
 ### Step 2：計画系 6 リソース（30 ツール）の定義とディスパッチ
 - **内容**：
   - `src/lib/mcp/tools/planning.ts`（またはリソース別分割）：30 ツール（`list_*` / `get_*` / `create_*` / `update_*` / `delete_*` × 6 リソース）の JSON Schema・`annotations`・必要 `(resource, action)` 定義、および `hasPlanningScope` による `tools/list` フィルタリングと `tools/call` 認可。
   - 各ツール呼び出しで `src/lib/planning/*-service.ts` のバリデーション（`validate*` / `parse*`）および CRUD 関数を `createAdminClient()` + `auth.userId` + `auth.tokenId` 付きで直接呼び出し、サービス層の結果（200/201/400/404/409/500）を MCP ツール結果（`content` / `isError`）へ変換する。
 - **検証（Vitest）**：
-  - 30 ツールすべての名前・入力スキーマ・`annotations`・要求 scope が仕様と一致すること
+  - 30 ツールすべての名前・入力スキーマ（`required`・`additionalProperties: false`）・`annotations`・要求 scope が仕様と一致すること
+  - `list_*` の引数が文字列以外（配列・数値・`null`）なら Bad Request、文字列なら REST と同じ結果になること
   - `tools/list` がトークンの scope（`planning:read` のみ、`tasks:write` のみ、`study:write` のみ等）に応じて返却ツールを正しく絞ること
   - `tools/call` が scope 不足で `isError: true` + `{"error":"Forbidden"}`、未知ツールで `-32602`、バリデーションエラー・404・409（Period 削除）・500 非漏洩を正しく変換し、サービス層へ正しい `userId` / `tokenId` / 引数が渡ること
 
