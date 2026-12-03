@@ -4,18 +4,25 @@ import { type NextRequest, NextResponse } from "next/server";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+/** True for `prefix` itself and anything below it (`/api/muse/...`), but not `/api/museum`. */
+function isUnderPath(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 /**
- * API routes that support Bearer token authentication (NFC / iOS Shortcuts) in addition to cookies.
+ * API routes that accept Bearer token authentication:
+ * - `/api/study/*`: NFC / iOS Shortcuts (Bearer) in addition to browser cookies
+ * - `/api/muse/*`: Muse (AI assistant), Bearer only (see docs/muse/tasks-api.md)
  */
-function isBearerCapableApiPath(pathname: string): boolean {
-  return pathname === '/api/study' || pathname.startsWith('/api/study/');
+export function isBearerCapableApiPath(pathname: string): boolean {
+  return isUnderPath(pathname, '/api/study') || isUnderPath(pathname, '/api/muse');
 }
 
 /**
  * API routes that handle their own authentication and must return JSON 401/403
  * instead of being redirected to /login by the proxy.
  */
-function isSelfAuthenticatedApiPath(pathname: string): boolean {
+export function isSelfAuthenticatedApiPath(pathname: string): boolean {
   return (
     isBearerCapableApiPath(pathname) ||
     pathname === '/api/settings/tokens' ||
