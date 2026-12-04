@@ -17,6 +17,7 @@
 | 8 | [`planning-api/workflow.md`](./planning-api/workflow.md) | 計画系 API の Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
 | 9 | [`mcp/spec.md`](./mcp/spec.md) | MCP サーバー（`/api/mcp`、計画系 6 リソース）の仕様 | 仕様を変えたとき |
 | 10 | [`mcp/workflow.md`](./mcp/workflow.md) | MCP サーバーの Step ごとのブランチ名・スコープ・検証項目 | Step の分け方やスコープを変えたとき |
+| 11 | [`vision.md`](./vision.md) | LifeOS 全体の構想（完成形・アーキテクチャ・将来案）。進捗や日付つきの予定は書かない | 構想や方針が変わったとき |
 
 ## 書き分けのルール
 
