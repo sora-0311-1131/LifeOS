@@ -2,6 +2,8 @@
 
 > 出典: Notion 個人ワークスペース（[LifeOS — Personal Operating System 構想](https://app.notion.com/p/LifeOS-Personal-Operating-System-414863cb63ff81bf827be8eb6ddcf441)）
 
+### ※全て案です
+
 ## 1. Vision
 LifeOSは、自分の生活を管理し、あらゆる領域のデータを統合し、AIによって理解・支援・最適化するためのPersonal Operating Systemである。
 単なるタスク管理アプリや統合ダッシュボードではない。生活の各領域を扱う専門アプリと連携し、それらを横断する情報基盤・管理基盤・AIエージェントの中心となるプラットフォームを目指す。
@@ -23,6 +25,7 @@ LifeOS本体が担う役割：
 - AIエージェントとの対話・操作インターフェース
 
 ### Specialized Apps：専門アプリ群
+Specialized Appsはこの時点での案でしかない。どんなアプリ作るかは今後要検討。
 
 | アプリ／領域 | 主な役割・データ |
 | :--- | :--- |
