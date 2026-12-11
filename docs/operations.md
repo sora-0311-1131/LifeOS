@@ -61,6 +61,7 @@
 - **Preview は本番と同じ Supabase（`LifeOS`）に繋がる。** Preview で作ったテストデータは確認後に削除する。
 - **Preview でのログイン**：パスキーはドメインに紐づくので Preview では使えない。メールのログインリンクを使う（Supabase の Redirect URLs に `https://lifeos-*-sora0311.vercel.app/**` を追加済み）。
 - **`NEXT_PUBLIC_` で始まる変数はビルド時に埋め込まれる。** Vercel で変えたら Redeploy が必要。
+- **大学の学内 Wi-Fi からは、Postgres の直接接続（5432 / 6543 番）がつながらない**（2026-12-11 に確認。443 番は通る）。`ypt_app` での接続確認（YPT-for-me の `npm run db:check`）は学外の回線で行う。Supabase の API（supabase-js・移行スクリプト）は 443 番なので学内でも使える。
 
 ---
 
