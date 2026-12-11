@@ -60,8 +60,9 @@
 | | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | ✅ PR #82。**本番適用 2026-12-11・履歴 `20261211040257`**。本番で `ypt_app` の権限を確認済み（自分の行だけ見える・`app.user_id` なしでは 0 件・`goals` / `periods` / `api_tokens` / `auth.users` は拒否・`goal_id` の UPDATE は拒否、anon はシグナルを読める）。`ypt_app` のパスワードは 2026-12-11 にユーザーが設定済み（リポジトリ・会話には残していない）。シグナルは次にセッションが変わったときに初めて行ができる |
 | | 18a | YPT-for-me：LifeOS DB 接続の共通部品（postgres.js・`withUserTransaction`・フェイク DB・`npm run db:check`） | ✅ [YPT-for-me PR #29](https://github.com/sora-0311-1131/YPT-for-me/pull/29)（`integration/lifeos-db` にマージ）。本番 DB への接続確認（`npm run db:check`）は未実施：大学の学内 Wi-Fi が外向きの 5432 / 6543 番をふさいでいるらしく、接続がタイムアウトした（2026-12-11）。学外の回線（テザリング・自宅）で後日確認する。Vercel からの接続には影響しない |
 | | 18b | YPT-for-me：打刻・同期・補正（`study-service` / `study-sync` / `/api/study/*`）を LifeOS の DB に書き換え | ✅ [YPT-for-me PR #30](https://github.com/sora-0311-1131/YPT-for-me/pull/30)（`integration/lifeos-db` にマージ）。本番 DB での動作確認は未実施（読み取りは 18c のプレビュー、書き込みは切り替えの日） |
-| | 18c | YPT-for-me：公開ダッシュボード・分析の読み取り（`dashboard-service` / `analytics-service`）を LifeOS の DB に書き換え | 🚧 [YPT-for-me PR #31](https://github.com/sora-0311-1131/YPT-for-me/pull/31)。プレビューでの表示確認は、プレビュー環境に `LIFEOS_DATABASE_URL` / `LIFEOS_USER_ID` を設定してから |
-| | 18d〜18e | YPT-for-me：管理 → Realtime の順に LifeOS の DB 向けに書き換え（すべて `integration/lifeos-db` 向け） | 未着手 |
+| | 18c | YPT-for-me：公開ダッシュボード・分析の読み取り（`dashboard-service` / `analytics-service`）を LifeOS の DB に書き換え | ✅ [YPT-for-me PR #31](https://github.com/sora-0311-1131/YPT-for-me/pull/31)（`integration/lifeos-db` にマージ）。プレビューでの表示確認は後回し（プレビュー環境に `LIFEOS_DATABASE_URL` / `LIFEOS_USER_ID` を設定してから） |
+| | 18d | YPT-for-me：管理画面の API（`/api/admin/*`）を LifeOS の DB に書き換え。旧 DB 用のコードと Service Role クライアントを削除 | 🚧 [YPT-for-me PR #32](https://github.com/sora-0311-1131/YPT-for-me/pull/32)。本番 DB での動作確認は 18c と同じくプレビュー環境で |
+| | 18e | YPT-for-me：Realtime の購読先を LifeOS に変更、環境変数の記載を整理（`integration/lifeos-db` 向け） | 未着手 |
 | | （切り替え） | 最後の同期・突合・YPT-for-me の本番環境変数の切り替え・実機確認 | 未着手 |
 | | 19 | LifeOS の `/study` を閲覧と紐付けだけにする | 未着手 |
 | | 20 | `ypt-for-me` プロジェクトのアーカイブ | 未着手 |
