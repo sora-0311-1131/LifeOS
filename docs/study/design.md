@@ -295,11 +295,11 @@ YPT-for-me の公開画面は、今は `ypt-for-me` の `study_realtime_signals`
 
 ### 8.6 切り替えの手順
 1. LifeOS の DB に `ypt_app` ロール・GRANT・RLS ポリシーと `study_realtime_signals` を適用する（§8.3・§8.4）。
-2. YPT-for-me を LifeOS の DB 向けに改修する（Postgres クライアント・テーブル名・`user_id`・Realtime の購読先）。本番の環境変数はまだ変えない。
+2. YPT-for-me を LifeOS の DB 向けに改修する（Postgres クライアント・テーブル名・`user_id`・Realtime の購読先）。改修は YPT-for-me の `integration/lifeos-db` ブランチに積み、本番（`main`）はまだ変えない。
 3. 切り替えの日：
    1. YPT の計測を止める（以後、切り替えが終わるまで打刻しない）。
    2. 最後の同期：`migrate.mjs --execute --update-existing` → `verify.mjs` で完全一致を確認（[`scripts/migrate-ypt/README.md`](../../scripts/migrate-ypt/README.md) ②）。
-   3. YPT-for-me の本番の環境変数を LifeOS の DB 向けに変えて、改修版をデプロイする。
+   3. YPT-for-me の本番の環境変数（`LIFEOS_DATABASE_URL`・`LIFEOS_USER_ID`・LifeOS の `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`）を設定し、`integration/lifeos-db` を `main` にマージしてデプロイする。
    4. NFC で Start / Stop、公開ダッシュボードのリアルタイム更新、管理画面の操作を実機で確認する。iOS ショートカットは変更しない。
 4. LifeOS から打刻・編集・管理の画面と API を外す（§8.5）。
 5. 数日問題がなければ、`ypt-for-me` の Supabase プロジェクトをアーカイブする（バックアップ JSON は保管）。

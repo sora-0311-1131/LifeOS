@@ -20,7 +20,7 @@
 ## 1. 次にやること
 
 1. **Step 17**：完了（2026-12-11 本番適用・`ypt_app` のパスワード設定済み。パスワードは YPT-for-me の Vercel の環境変数にだけ置く）。
-2. **Step 18a〜18e**：YPT-for-me（別リポジトリ）を LifeOS の DB 向けに小分けで改修する。旧 DB と LifeOS の DB を環境変数で切り替えられる形にし、本番の環境変数は切り替えの日まで変えない。
+2. **Step 18a〜18e**：YPT-for-me（別リポジトリ）を LifeOS の DB 向けに小分けで改修する。PR は YPT-for-me の `integration/lifeos-db` に積み、切り替えの日に `main` へマージする（それまで本番は旧 DB のまま）。
 3. **切り替えの日**（[`study/design.md`](./study/design.md) §8.6）：
    1. YPT の計測を止める（切り替えが終わるまで打刻しない）
    2. 最後の同期：`migrate.mjs --execute --update-existing` → `verify.mjs` で完全一致（[`scripts/migrate-ypt/README.md`](../scripts/migrate-ypt/README.md) ②。本番 DB の操作は Claude Code が行う。[`operations.md`](./operations.md) §2）
@@ -58,7 +58,8 @@
 | | 16 | Period / Goal / Project 別の学習時間の集計・Analytics 統合（`/periods`・`/goals` のバッジ、Goal の累計は `/goals` と Analytics で同じ引き継ぎ規則） | ✅ PR #53（画面の実機確認は未実施） |
 | 5. DB のみ統合 | （docs） | 方針変更（YPT-for-me 継続・DB のみ統合）を docs に反映 | ✅ PR #81 |
 | | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | ✅ PR #82。**本番適用 2026-12-11・履歴 `20261211040257`**。本番で `ypt_app` の権限を確認済み（自分の行だけ見える・`app.user_id` なしでは 0 件・`goals` / `periods` / `api_tokens` / `auth.users` は拒否・`goal_id` の UPDATE は拒否、anon はシグナルを読める）。`ypt_app` のパスワードは 2026-12-11 にユーザーが設定済み（リポジトリ・会話には残していない）。シグナルは次にセッションが変わったときに初めて行ができる |
-| | 18a〜18e | YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ。クライアント → 打刻 → 閲覧 → 管理 → Realtime の順に小分け） | 未着手 |
+| | 18a | YPT-for-me：LifeOS DB 接続の共通部品（postgres.js・`withUserTransaction`・フェイク DB・`npm run db:check`） | 🚧 [YPT-for-me PR #29](https://github.com/sora-0311-1131/YPT-for-me/pull/29)（`integration/lifeos-db` 向け）。本番 DB への接続確認（`db:check`）はユーザーの `.env.local` 設定後 |
+| | 18b〜18e | YPT-for-me：打刻 → 閲覧 → 管理 → Realtime の順に LifeOS の DB 向けに書き換え（すべて `integration/lifeos-db` 向け） | 未着手 |
 | | （切り替え） | 最後の同期・突合・YPT-for-me の本番環境変数の切り替え・実機確認 | 未着手 |
 | | 19 | LifeOS の `/study` を閲覧と紐付けだけにする | 未着手 |
 | | 20 | `ypt-for-me` プロジェクトのアーカイブ | 未着手 |
