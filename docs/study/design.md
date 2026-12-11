@@ -1,10 +1,14 @@
 # Study モジュール統合設計書（YPT-for-me → LifeOS）
 
 > **目的**: 学習トラッカー `YPT-for-me`（NFC × iOSショートカット × 自動コンテキスト付与）を、`LifeOS` の `/study` モジュールとしてモノリス統合し、**「Plan（LifeOS）× Actual（Study）」の閉ループ**を実現する。
+>
+> **2026-12-11 更新**：モノリス統合はやめ、**DB のみ統合**（YPT-for-me が本体、LifeOS は閲覧と紐付け）に変更した。現在の方針は §8。
 
 ---
 
 ## 1. 確定した設計方針（Decision Log）
+
+> **2026-12-11 に方針を変更した（DB のみ統合）。** YPT-for-me を本体として使い続け、LifeOS とは DB だけを共有する。下の表のうち「統合形態」「公開ダッシュボード」「認証方式（ブラウザ）」「認証方式（NFC / 外部連携）」の行は、**§8 の内容で置き換わる**（当時の判断の記録として残す）。DB スキーマ（§3）・データ移行（§6 の原則）・Plan × Actual の紐付け（§2 Layer 2）はそのまま使う。
 
 | 項目 | 決定事項 | 理由 |
 | :--- | :--- | :--- |
@@ -123,6 +127,7 @@
   - インデックス：`(user_id, started_at DESC)`, `(user_id, category_id)`, `(user_id, spot_id)`, `(user_id, task_id)`, `(user_id, project_id)`, `(user_id, goal_id)`
 
 #### Realtime 購読
+- ※ 2026-12-11 の方針変更で公開ダッシュボードは YPT-for-me 側に残る。そのための公開用シグナルテーブルは §8.4。
 - 公開ダッシュボード廃止に伴い、`anon` ポリシーは作らない。
 - `study_sessions` テーブル自体（または `user_id` を主キーとする `study_realtime_signals`）を `authenticated` + `auth.uid() = user_id` RLS の下で Realtime 購読し、NFC 打刻時に開いているブラウザのタイマーを即座に同期する。
 
@@ -222,7 +227,7 @@
 2. **環境変数追加**：LifeOS（ローカル & Vercel）に `SUPABASE_SERVICE_ROLE_KEY` を設定（NFC API のトークン照合・サーバー書き込み用）。
 3. **初回テスト移行**：旧 YPT Supabase から全テーブルをエクスポートし、LifeOS Supabase へ `study_settings` → `study_categories` → `study_spots` → `study_sessions` の順で投入。
 4. **突合検証**：テーブルごとの件数・`duration_sec` 合計・最新セッション日時が旧 DB と完全一致することを確認。
-5. **iOS ショートカット切替**：
+5. **iOS ショートカット切替**（※ 2026-12-11 の方針変更で不要。iOS ショートカットは YPT-for-me のまま。切り替えの手順は §8.6）：
    - LifeOS の `/settings` で `iPhone NFC` 用 API トークンを発行。
    - セッション未計測のタイミングで旧 DB から差分最終同期を実行。
    - iOS ショートカットの送信先 URL（LifeOS 本番 URL）と `Authorization: Bearer <新トークン>` を更新し、NFC タップで Start / Stop を実機確認。
@@ -234,3 +239,67 @@
 ## 7. 実装フェーズ（ロードマップ）
 
 Phase と Step の分け方・各 Step のスコープは [`workflow.md`](./workflow.md)、進捗は [`../status.md`](../status.md) を参照（ここには重複して書かない）。
+
+---
+
+## 8. DB のみ統合（2026-12-11 決定・YPT-for-me を本体として継続）
+
+### 8.1 方針
+- **YPT-for-me が Study の本体。** 打刻（NFC / iOS ショートカット）・集計・補正・カテゴリ / スポット / 設定の管理・公開ダッシュボードは、すべて YPT-for-me の画面と処理で行う。URL（`ypt-for-me.vercel.app`）・iOS ショートカットの送信先・`API_SECRET` による認証も今のまま。
+- **統合するのは DB だけ。** Supabase のプロジェクトは `LifeOS` 1 つにし、YPT-for-me は LifeOS の `study_*` テーブルを読み書きする。移行元の `ypt-for-me` プロジェクトは切り替え後にアーカイブする。
+- **LifeOS は閲覧と紐付けだけ。** 打刻・編集・管理の画面と API は LifeOS から外す（§8.5）。同じ処理を 2 か所に持たない（vision.md「二重管理をしない」）。
+
+### 8.2 構成
+
+```text
+iPhone（NFC / ショートカット） ──Bearer API_SECRET──▶ YPT-for-me（Vercel）
+公開ダッシュボード / 管理画面   ───────────────────────▶   │  Postgres 接続（DB ユーザー ypt_app）
+                                                            ▼
+                                          LifeOS Supabase：study_settings / study_categories /
+                                                           study_spots / study_sessions /
+                                                           study_realtime_signals
+                                                            ▲
+LifeOS（/study 閲覧・紐付け、Plan × Actual バッジ） ───────┘ 既存のサーバークライアント（RLS: auth.uid() = user_id）
+```
+
+### 8.3 専用 DB ユーザー `ypt_app`
+YPT-for-me に LifeOS の Service Role キーは渡さない。キーが漏れたときに Study 以外（計画系・`api_tokens`・パスキー）まで触れてしまうため。代わりに Study のテーブルだけを触れる DB ユーザーを作る。
+
+- **ロール**：`ypt_app`（`LOGIN`、`NOBYPASSRLS`、`NOINHERIT`）。パスワードはマイグレーションファイルに書かず、本番 DB に別途設定する（Vercel の YPT-for-me の環境変数にだけ置く）。
+- **接続**：Supabase の接続プール（Supavisor）経由の Postgres 接続。ユーザー名は `ypt_app.<project-ref>`。Vercel のサーバーレスから使うのでトランザクションモード（ポート 6543）とし、プリペアドステートメントは使わない。YPT-for-me の DB アクセスは supabase-js（PostgREST）から Postgres クライアントに置き換える（PostgREST は `ypt_app` のような独自ロールのキーを発行しにくいため）。
+- **権限（GRANT）**：
+  - `USAGE ON SCHEMA public`
+  - `study_settings` / `study_categories` / `study_spots`：`SELECT, INSERT, UPDATE, DELETE`
+  - `study_sessions`：`SELECT, INSERT, DELETE` と、**列を絞った `UPDATE`**（`user_id`・`goal_id`・`project_id`・`task_id` は更新させない。LifeOS で付けた紐付けを YPT が消さないため）
+  - それ以外のテーブル（`periods` / `goals` / `tasks` / `api_tokens` など）には何も付与しない。外部キーの検査はテーブル所有者の権限で行われるので、`goals` などへの `SELECT` は不要。
+- **RLS**：`ypt_app` 用のポリシーを 4 テーブルに追加し、`user_id = current_setting('app.user_id', true)::uuid` の行だけを読み書きできるようにする。YPT-for-me はトランザクションの最初に `set_config('app.user_id', <LIFEOS_USER_ID>, true)` を実行する（`LIFEOS_USER_ID` は環境変数。今は自分 1 人なので固定値）。将来 YPT を複数人で使うときは、ログインした人の `user_id` をここに入れれば同じ仕組みのまま使える。
+- 本番には `ensure_rls` イベントトリガーがあるので、ポリシーと GRANT は同じマイグレーションで入れる。`anon` への権限は付けない（§8.4 のシグナルテーブルを除く）。
+
+### 8.4 公開ダッシュボードの Realtime
+YPT-for-me の公開画面は、今は `ypt-for-me` の `study_realtime_signals`（中身は「更新された時刻」だけ）を anon キーで購読し、変化があったら API から取り直している。LifeOS 側に同じ役割のテーブルを作る。
+
+- `public.study_realtime_signals`：`user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE`、`updated_at timestamptz NOT NULL DEFAULT now()`。位置情報・カテゴリ名・メモなどは持たない。
+- `study_sessions` の INSERT / UPDATE / DELETE で、行ごとのトリガー（`SECURITY DEFINER`、`search_path = ''`）が該当 `user_id` の `updated_at` を更新する。
+- `anon` には `SELECT` だけを許可（ポリシー `using (true)`）し、`supabase_realtime` の publication に追加する。見えるのは `user_id` と時刻だけ。
+- YPT-for-me のブラウザ側は LifeOS の URL と publishable（anon）キーでこのテーブルを購読する。
+
+### 8.5 LifeOS 側に残すもの・外すもの
+
+| 区分 | 残す（閲覧・紐付け） | 外す（YPT-for-me に一本化） |
+| :--- | :--- | :--- |
+| 画面 | Overview の表示（計測中の状態・今日の合計・KPI。Start / Stop ボタンはなし）、History の一覧と **Goal / Project / Task の事後紐付け**、Analytics、Period / Goal / Project / Task の累計バッジ、トップの「Study Today」カードの表示 | Overview の Start / Stop、History の編集・削除・要確認の補正、Manage タブ（カテゴリ・スポット・設定）、Tasks / Projects の Play ボタン、「Study Today」カードの停止ボタン |
+| API | 読み取り（`dashboard` / `analytics` / `entity-totals` / `plan-analytics` / `sessions` の GET）と、紐付けだけを変える `PATCH /api/study/sessions/[id]`（受け付けるのは `goal_id` / `project_id` / `task_id` だけ） | `status` / `start` / `stop` / `toggle` / `sync`、セッションの作成・削除と紐付け以外の更新、`categories` / `spots` / `settings` の書き込み、`spots/[id]/reapply` |
+
+- 閲覧に必要な読み取り専用の集計（日付境界・Period との対応づけなど）は LifeOS に残す。データを書き換える処理（打刻・補正・再判定）は持たない。
+- `study_settings`（日付境界など）は YPT-for-me が管理し、LifeOS は読むだけ。
+
+### 8.6 切り替えの手順
+1. LifeOS の DB に `ypt_app` ロール・GRANT・RLS ポリシーと `study_realtime_signals` を適用する（§8.3・§8.4）。
+2. YPT-for-me を LifeOS の DB 向けに改修する（Postgres クライアント・テーブル名・`user_id`・Realtime の購読先）。本番の環境変数はまだ変えない。
+3. 切り替えの日：
+   1. YPT の計測を止める（以後、切り替えが終わるまで打刻しない）。
+   2. 最後の同期：`migrate.mjs --execute --update-existing` → `verify.mjs` で完全一致を確認（[`scripts/migrate-ypt/README.md`](../../scripts/migrate-ypt/README.md) ②）。
+   3. YPT-for-me の本番の環境変数を LifeOS の DB 向けに変えて、改修版をデプロイする。
+   4. NFC で Start / Stop、公開ダッシュボードのリアルタイム更新、管理画面の操作を実機で確認する。iOS ショートカットは変更しない。
+4. LifeOS から打刻・編集・管理の画面と API を外す（§8.5）。
+5. 数日問題がなければ、`ypt-for-me` の Supabase プロジェクトをアーカイブする（バックアップ JSON は保管）。

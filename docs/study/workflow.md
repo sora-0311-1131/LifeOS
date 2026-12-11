@@ -32,7 +32,7 @@ flowchart LR
 
 ---
 
-## 全体ロードマップ（全 17 ステップ）
+## 全体ロードマップ（全 21 ステップ）
 
 進捗はここでは管理しません。どこまで終わったかは [`../status.md`](../status.md) を見てください。
 
@@ -43,6 +43,7 @@ flowchart LR
 | **Phase 2：ロジック・API・移行** | Step 5 〜 9 | Vitest 導入、ロジック＆API 完全移植、NFC 打刻疎通、既存データ移行スクリプト |
 | **Phase 3：`/study` UI & トップ統合** | Step 10 〜 14 | `/study` 全4タブ＋LT マスク＋Realtime 同期、トップ `/` の「Study Today」カード、サイドバー有効化 |
 | **Phase 4：Plan × Actual 連携** | Step 15 〜 16 | Tasks / Projects からのワンクリック計測＆累計時間表示、Period / Goal / Project 別集計 |
+| **Phase 5：DB のみ統合** | Step 17 〜 20 | YPT-for-me を本体として継続し、`ypt_app` で LifeOS の DB に接続。LifeOS の `/study` は閲覧と紐付けだけにする |
 
 ---
 
@@ -224,3 +225,42 @@ flowchart LR
   - `/study` の Analytics タブに **Period / Goal / Project 別学習時間**セクションを追加。
   - `/periods`・`/goals` 画面にも実績学習時間のサマリーを表示。
 - **検証**: Period の期間変更に追従して集計が動的に変わること、Goal / Project 別の実績が正確であること。
+
+---
+
+### Phase 5：DB のみ統合（2026-12-11 決定。設計は [`design.md`](./design.md) §8）
+
+YPT-for-me を本体として使い続け、DB だけを LifeOS に統合する。Step 18（18a〜18e）は YPT-for-me リポジトリの PR。
+
+#### Step 17: `ypt_app` ロール・RLS・公開用 Realtime シグナル（LifeOS の DB）
+- **ブランチ**: `feat/study-17-ypt-app-role`
+- **内容**:
+  - マイグレーション：`ypt_app` ロール（パスワードはファイルに書かない）、`study_*` 4 テーブルへの GRANT（`study_sessions` の UPDATE は `user_id` / `goal_id` / `project_id` / `task_id` を除く列だけ）、`app.user_id` で絞る `ypt_app` 用 RLS ポリシー。
+  - `study_realtime_signals`（`user_id` 主キー・`updated_at`）と、`study_sessions` の行ごとのトリガー、`anon` の SELECT ポリシー、`supabase_realtime` への追加。
+  - 本番 DB への適用（Supabase MCP）と、`ypt_app` のパスワード設定（ファイル・PR には残さない）。
+- **検証**: `ypt_app` で接続し、`study_*` は自分の `user_id` の行だけ読み書きでき、`goals` / `api_tokens` などは `permission denied` になること。紐付け列を UPDATE できないこと。セッションを変えると `study_realtime_signals` が更新され、anon で購読できること。
+
+#### Step 18: YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ・小分けの PR）
+期限はないので、1 つずつ小さな PR に分けて進める。**18a〜18e の間も YPT-for-me の本番は旧 DB（`ypt-for-me`）のまま動かす。** そのため、DB アクセスは「旧 DB（supabase-js）」と「LifeOS の DB（`ypt_app`）」を環境変数で切り替えられる形で書き換え、本番の環境変数を変えるのは切り替えの日だけにする。
+
+| 小 Step | ブランチ（YPT-for-me 側） | 内容 | 検証 |
+| :--- | :--- | :--- | :--- |
+| 18a | `feat/lifeos-db-client` | Postgres クライアント（Supavisor・トランザクションモード・プリペアドステートメントなし）と、トランザクションの最初に `set_config('app.user_id', LIFEOS_USER_ID, true)` を行う共通関数。テーブル名の対応（`categories` → `study_categories`、`spots` → `study_spots`、`app_settings` → `study_settings`）と、旧 DB / LifeOS DB の切り替えの仕組み。テスト用のダミー DB クライアント | 単体テスト。ローカルから `ypt_app` で LifeOS に接続し、読み取りができること |
+| 18b | `feat/lifeos-db-study-service` | `study-service.ts`・`study-sync.ts`（打刻・同期・補正）を新しいクライアントに書き換え、`user_id` を付与 | 既存テストを新しいダミーで通す |
+| 18c | `feat/lifeos-db-dashboard` | `dashboard-service.ts`・`analytics-service.ts`・`AnalyticsView.tsx` の読み取り | 既存テスト。プレビューで LifeOS の本番 DB を読み、公開ダッシュボードと分析の表示が旧 DB と同じになること |
+| 18d | `feat/lifeos-db-admin` | 管理画面の API（`admin/sessions`・`categories`・`spots`・`settings`・`reapply`） | 既存テスト。プレビューで管理画面の表示（書き込みはしない） |
+| 18e | `feat/lifeos-db-realtime` | 公開画面の Realtime 購読先を LifeOS の `study_realtime_signals` に変更。環境変数（`LIFEOS_DATABASE_URL`・`LIFEOS_USER_ID`・LifeOS の `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`）の一覧を README に記載 | プレビューで購読できること |
+
+- 書き込み（打刻・編集・管理操作）の LifeOS DB での確認は、切り替えの日に行う（本番 DB にテストデータを残さないため）。
+- 旧 DB 用のコード（supabase-js・切り替えの仕組み）は、切り替えから数日問題がなければ Step 20 と同じタイミングで消す。
+
+#### 切り替えの日（PR なし）
+- 手順は [`design.md`](./design.md) §8.6 の 3。最後の同期 → 突合 → YPT-for-me の本番環境変数を変えてデプロイ → NFC・公開画面・管理画面の実機確認。
+
+#### Step 19: LifeOS の `/study` を閲覧と紐付けだけにする
+- **ブランチ**: `feat/study-19-read-only`
+- **内容**: [`design.md`](./design.md) §8.5 の「外す」列の画面と API を削除し、`PATCH /api/study/sessions/[id]` を紐付けの 3 列だけに絞る。不要になったサービス層とテストも削除する。
+- **検証**: `/study`・トップ・`/tasks`・`/projects`・`/periods`・`/goals` がエラーなく開き、閲覧と事後紐付けができること。削除した API が 404 になること。
+
+#### Step 20: `ypt-for-me` プロジェクトのアーカイブ（PR は docs の更新だけ）
+- 切り替えから数日問題がなければ、`ypt-for-me` の Supabase プロジェクトを停止・アーカイブする（最後の同期のバックアップ JSON は保管）。
