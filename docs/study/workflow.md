@@ -230,7 +230,7 @@ flowchart LR
 
 ### Phase 5：DB のみ統合（2026-12-11 決定。設計は [`design.md`](./design.md) §8）
 
-YPT-for-me を本体として使い続け、DB だけを LifeOS に統合する。Step 18 だけは YPT-for-me リポジトリの PR。
+YPT-for-me を本体として使い続け、DB だけを LifeOS に統合する。Step 18（18a〜18e）は YPT-for-me リポジトリの PR。
 
 #### Step 17: `ypt_app` ロール・RLS・公開用 Realtime シグナル（LifeOS の DB）
 - **ブランチ**: `feat/study-17-ypt-app-role`
@@ -240,14 +240,19 @@ YPT-for-me を本体として使い続け、DB だけを LifeOS に統合する�
   - 本番 DB への適用（Supabase MCP）と、`ypt_app` のパスワード設定（ファイル・PR には残さない）。
 - **検証**: `ypt_app` で接続し、`study_*` は自分の `user_id` の行だけ読み書きでき、`goals` / `api_tokens` などは `permission denied` になること。紐付け列を UPDATE できないこと。セッションを変えると `study_realtime_signals` が更新され、anon で購読できること。
 
-#### Step 18: YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ）
-- **ブランチ**: `feat/lifeos-db`（YPT-for-me 側）
-- **内容**:
-  - DB アクセスを supabase-js から Postgres クライアント（Supavisor・トランザクションモード・プリペアドステートメントなし）に置き換え、各トランザクションの最初に `set_config('app.user_id', LIFEOS_USER_ID, true)`。
-  - テーブル名の変更（`categories` → `study_categories`、`spots` → `study_spots`、`app_settings` → `study_settings`）と、すべての読み書きへの `user_id` の付与。
-  - 公開画面の Realtime 購読先を LifeOS の `study_realtime_signals` に変更。
-  - 環境変数：`LIFEOS_DATABASE_URL`・`LIFEOS_USER_ID`・`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`（LifeOS）。本番の環境変数は切り替えの日まで変えない。
-- **検証**: 既存の単体テストが通ること。プレビュー環境では読み取り（公開ダッシュボード・分析・管理画面の表示）を LifeOS の本番 DB で確認する。書き込みの確認は切り替えの日に行う。
+#### Step 18: YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ・小分けの PR）
+期限はないので、1 つずつ小さな PR に分けて進める。**18a〜18e の間も YPT-for-me の本番は旧 DB（`ypt-for-me`）のまま動かす。** そのため、DB アクセスは「旧 DB（supabase-js）」と「LifeOS の DB（`ypt_app`）」を環境変数で切り替えられる形で書き換え、本番の環境変数を変えるのは切り替えの日だけにする。
+
+| 小 Step | ブランチ（YPT-for-me 側） | 内容 | 検証 |
+| :--- | :--- | :--- | :--- |
+| 18a | `feat/lifeos-db-client` | Postgres クライアント（Supavisor・トランザクションモード・プリペアドステートメントなし）と、トランザクションの最初に `set_config('app.user_id', LIFEOS_USER_ID, true)` を行う共通関数。テーブル名の対応（`categories` → `study_categories`、`spots` → `study_spots`、`app_settings` → `study_settings`）と、旧 DB / LifeOS DB の切り替えの仕組み。テスト用のダミー DB クライアント | 単体テスト。ローカルから `ypt_app` で LifeOS に接続し、読み取りができること |
+| 18b | `feat/lifeos-db-study-service` | `study-service.ts`・`study-sync.ts`（打刻・同期・補正）を新しいクライアントに書き換え、`user_id` を付与 | 既存テストを新しいダミーで通す |
+| 18c | `feat/lifeos-db-dashboard` | `dashboard-service.ts`・`analytics-service.ts`・`AnalyticsView.tsx` の読み取り | 既存テスト。プレビューで LifeOS の本番 DB を読み、公開ダッシュボードと分析の表示が旧 DB と同じになること |
+| 18d | `feat/lifeos-db-admin` | 管理画面の API（`admin/sessions`・`categories`・`spots`・`settings`・`reapply`） | 既存テスト。プレビューで管理画面の表示（書き込みはしない） |
+| 18e | `feat/lifeos-db-realtime` | 公開画面の Realtime 購読先を LifeOS の `study_realtime_signals` に変更。環境変数（`LIFEOS_DATABASE_URL`・`LIFEOS_USER_ID`・LifeOS の `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`）の一覧を README に記載 | プレビューで購読できること |
+
+- 書き込み（打刻・編集・管理操作）の LifeOS DB での確認は、切り替えの日に行う（本番 DB にテストデータを残さないため）。
+- 旧 DB 用のコード（supabase-js・切り替えの仕組み）は、切り替えから数日問題がなければ Step 20 と同じタイミングで消す。
 
 #### 切り替えの日（PR なし）
 - 手順は [`design.md`](./design.md) §8.6 の 3。最後の同期 → 突合 → YPT-for-me の本番環境変数を変えてデプロイ → NFC・公開画面・管理画面の実機確認。

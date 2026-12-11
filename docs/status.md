@@ -20,7 +20,7 @@
 ## 1. 次にやること
 
 1. **Step 17**：LifeOS の DB に `ypt_app` ロール・GRANT・RLS ポリシーと `study_realtime_signals` を追加し、本番 DB に適用する。
-2. **Step 18**：YPT-for-me（別リポジトリ）を LifeOS の DB 向けに改修する。本番の環境変数は切り替えの日まで変えない。
+2. **Step 18a〜18e**：YPT-for-me（別リポジトリ）を LifeOS の DB 向けに小分けで改修する。旧 DB と LifeOS の DB を環境変数で切り替えられる形にし、本番の環境変数は切り替えの日まで変えない。
 3. **切り替えの日**（[`study/design.md`](./study/design.md) §8.6）：
    1. YPT の計測を止める（切り替えが終わるまで打刻しない）
    2. 最後の同期：`migrate.mjs --execute --update-existing` → `verify.mjs` で完全一致（[`scripts/migrate-ypt/README.md`](../scripts/migrate-ypt/README.md) ②。本番 DB の操作は Claude Code が行う。[`operations.md`](./operations.md) §2）
@@ -58,7 +58,7 @@
 | | 16 | Period / Goal / Project 別の学習時間の集計・Analytics 統合（`/periods`・`/goals` のバッジ、Goal の累計は `/goals` と Analytics で同じ引き継ぎ規則） | ✅ PR #53（画面の実機確認は未実施） |
 | 5. DB のみ統合 | （docs） | 方針変更（YPT-for-me 継続・DB のみ統合）を docs に反映 | 🚧 この PR |
 | | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | 未着手 |
-| | 18 | YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ） | 未着手 |
+| | 18a〜18e | YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ。クライアント → 打刻 → 閲覧 → 管理 → Realtime の順に小分け） | 未着手 |
 | | （切り替え） | 最後の同期・突合・YPT-for-me の本番環境変数の切り替え・実機確認 | 未着手 |
 | | 19 | LifeOS の `/study` を閲覧と紐付けだけにする | 未着手 |
 | | 20 | `ypt-for-me` プロジェクトのアーカイブ | 未着手 |
