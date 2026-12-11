@@ -58,8 +58,9 @@
 | | 16 | Period / Goal / Project 別の学習時間の集計・Analytics 統合（`/periods`・`/goals` のバッジ、Goal の累計は `/goals` と Analytics で同じ引き継ぎ規則） | ✅ PR #53（画面の実機確認は未実施） |
 | 5. DB のみ統合 | （docs） | 方針変更（YPT-for-me 継続・DB のみ統合）を docs に反映 | ✅ PR #81 |
 | | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | ✅ PR #82。**本番適用 2026-12-11・履歴 `20261211040257`**。本番で `ypt_app` の権限を確認済み（自分の行だけ見える・`app.user_id` なしでは 0 件・`goals` / `periods` / `api_tokens` / `auth.users` は拒否・`goal_id` の UPDATE は拒否、anon はシグナルを読める）。`ypt_app` のパスワードは 2026-12-11 にユーザーが設定済み（リポジトリ・会話には残していない）。シグナルは次にセッションが変わったときに初めて行ができる |
-| | 18a | YPT-for-me：LifeOS DB 接続の共通部品（postgres.js・`withUserTransaction`・フェイク DB・`npm run db:check`） | 🚧 [YPT-for-me PR #29](https://github.com/sora-0311-1131/YPT-for-me/pull/29)（`integration/lifeos-db` 向け）。本番 DB への接続確認（`npm run db:check`）は未実施：大学の学内 Wi-Fi が外向きの 5432 / 6543 番をふさいでいるらしく、接続がタイムアウトした（2026-12-11）。学外の回線（テザリング・自宅）で後日確認する。Vercel からの接続には影響しない |
-| | 18b〜18e | YPT-for-me：打刻 → 閲覧 → 管理 → Realtime の順に LifeOS の DB 向けに書き換え（すべて `integration/lifeos-db` 向け） | 未着手 |
+| | 18a | YPT-for-me：LifeOS DB 接続の共通部品（postgres.js・`withUserTransaction`・フェイク DB・`npm run db:check`） | ✅ [YPT-for-me PR #29](https://github.com/sora-0311-1131/YPT-for-me/pull/29)（`integration/lifeos-db` にマージ）。本番 DB への接続確認（`npm run db:check`）は未実施：大学の学内 Wi-Fi が外向きの 5432 / 6543 番をふさいでいるらしく、接続がタイムアウトした（2026-12-11）。学外の回線（テザリング・自宅）で後日確認する。Vercel からの接続には影響しない |
+| | 18b | YPT-for-me：打刻・同期・補正（`study-service` / `study-sync` / `/api/study/*`）を LifeOS の DB に書き換え | 🚧 [YPT-for-me PR #30](https://github.com/sora-0311-1131/YPT-for-me/pull/30)。本番 DB での動作確認は未実施（読み取りは 18c のプレビュー、書き込みは切り替えの日） |
+| | 18c〜18e | YPT-for-me：閲覧 → 管理 → Realtime の順に LifeOS の DB 向けに書き換え（すべて `integration/lifeos-db` 向け） | 未着手 |
 | | （切り替え） | 最後の同期・突合・YPT-for-me の本番環境変数の切り替え・実機確認 | 未着手 |
 | | 19 | LifeOS の `/study` を閲覧と紐付けだけにする | 未着手 |
 | | 20 | `ypt-for-me` プロジェクトのアーカイブ | 未着手 |
