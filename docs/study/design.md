@@ -270,7 +270,7 @@ YPT-for-me に LifeOS の Service Role キーは渡さない。キーが漏れ�
 - **権限（GRANT）**：
   - `USAGE ON SCHEMA public`
   - `study_settings` / `study_categories` / `study_spots`：`SELECT, INSERT, UPDATE, DELETE`
-  - `study_sessions`：`SELECT, INSERT, DELETE` と、**列を絞った `UPDATE`**（`user_id`・`goal_id`・`project_id`・`task_id` は更新させない。LifeOS で付けた紐付けを YPT が消さないため）
+  - `study_sessions`：`SELECT, DELETE` と、**列を絞った `INSERT` / `UPDATE`**。`goal_id`・`project_id`・`task_id` は INSERT でも UPDATE でも書けない（LifeOS で付けた紐付けを YPT が消さないため）。`id`・`user_id`・`created_at` は INSERT だけ可能
   - それ以外のテーブル（`periods` / `goals` / `tasks` / `api_tokens` など）には何も付与しない。外部キーの検査はテーブル所有者の権限で行われるので、`goals` などへの `SELECT` は不要。
 - **RLS**：`ypt_app` 用のポリシーを 4 テーブルに追加し、`user_id = current_setting('app.user_id', true)::uuid` の行だけを読み書きできるようにする。YPT-for-me はトランザクションの最初に `set_config('app.user_id', <LIFEOS_USER_ID>, true)` を実行する（`LIFEOS_USER_ID` は環境変数。今は自分 1 人なので固定値）。将来 YPT を複数人で使うときは、ログインした人の `user_id` をここに入れれば同じ仕組みのまま使える。
 - 本番には `ensure_rls` イベントトリガーがあるので、ポリシーと GRANT は同じマイグレーションで入れる。`anon` への権限は付けない（§8.4 のシグナルテーブルを除く）。

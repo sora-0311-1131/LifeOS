@@ -56,8 +56,8 @@
 | | 14 | Manage タブ（カテゴリ・スポット・Study 設定）・トップの「Study Today」カード | ✅ PR #50（画面の実機確認は未実施） |
 | 4. Plan × Actual 連携 | 15 | Tasks / Projects からのタイマー起動・累計学習時間バッジ | ✅ PR #51（画面の実機確認は未実施） |
 | | 16 | Period / Goal / Project 別の学習時間の集計・Analytics 統合（`/periods`・`/goals` のバッジ、Goal の累計は `/goals` と Analytics で同じ引き継ぎ規則） | ✅ PR #53（画面の実機確認は未実施） |
-| 5. DB のみ統合 | （docs） | 方針変更（YPT-for-me 継続・DB のみ統合）を docs に反映 | 🚧 この PR |
-| | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | 未着手 |
+| 5. DB のみ統合 | （docs） | 方針変更（YPT-for-me 継続・DB のみ統合）を docs に反映 | ✅ PR #81 |
+| | 17 | `ypt_app` ロール・RLS・公開用 Realtime シグナル（本番 DB 適用） | 🚧 PR 作成中（本番適用・`ypt_app` のパスワード設定はこの後） |
 | | 18a〜18e | YPT-for-me を LifeOS の DB 向けに改修（YPT-for-me リポジトリ。クライアント → 打刻 → 閲覧 → 管理 → Realtime の順に小分け） | 未着手 |
 | | （切り替え） | 最後の同期・突合・YPT-for-me の本番環境変数の切り替え・実機確認 | 未着手 |
 | | 19 | LifeOS の `/study` を閲覧と紐付けだけにする | 未着手 |

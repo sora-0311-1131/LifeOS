@@ -8,7 +8,8 @@
 ## 1. 本番 DB の状態
 
 - 本番の Supabase プロジェクトは **`LifeOS`（ref: `yrrtrgedefzlkeqfcjyj`）**。同じ組織の `ypt-for-me` は移行元なので触らない（読み取りだけ。切り替え後にアーカイブする。[`study/design.md`](./study/design.md) §8.6）。YPT-for-me アプリは切り替え後、専用の DB ユーザー `ypt_app` で `LifeOS` の `study_*` テーブルに接続する。
-- `public` のテーブルはすべて RLS が有効で、ポリシーの条件は `(select auth.uid()) = user_id`。**`anon`（ログインしていない状態）には、どのテーブルにも権限もポリシーもない。**
+- `public` のテーブルはすべて RLS が有効で、ポリシーの条件は `(select auth.uid()) = user_id`。**`anon`（ログインしていない状態）には、`study_realtime_signals` の SELECT を除き、どのテーブルにも権限もポリシーもない。**
+- **DB ユーザー `ypt_app`**（YPT-for-me 用・[`study/design.md`](./study/design.md) §8.3）：`study_settings` / `study_categories` / `study_spots` / `study_sessions` だけに GRANT があり、RLS は `user_id = current_setting('app.user_id')`。`study_sessions` の `goal_id` / `project_id` / `task_id` は書けない。パスワードはリポジトリに置かず、YPT-for-me の Vercel の環境変数にだけ置く。
 
 | テーブル | `authenticated`（ログインユーザー）に許可していること | 備考 |
 | :--- | :--- | :--- |
@@ -19,6 +20,7 @@
 | `study_categories` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
 | `study_spots` | 自分の行に対して全操作 | `(user_id, name)` がユニーク |
 | `study_sessions` | 自分の行に対して全操作 | Realtime publication に追加済み。`goal_id` / `project_id` / `task_id` の外部キーは `ON DELETE SET NULL` |
+| `study_realtime_signals` | なし（**`anon` に SELECT だけ**、ポリシー `using (true)`） | YPT-for-me の公開ダッシュボード用（中身は `user_id` と `updated_at` だけ）。`study_sessions` の行ごとのトリガー `bump_study_realtime_signal`（`SECURITY DEFINER`）だけが書き込む。Realtime publication に追加済み |
 
 ---
 
