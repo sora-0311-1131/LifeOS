@@ -7,7 +7,7 @@
 
 ## 1. 本番 DB の状態
 
-- 本番の Supabase プロジェクトは **`LifeOS`（ref: `yrrtrgedefzlkeqfcjyj`）**。同じ組織の `ypt-for-me` は移行元なので触らない。
+- 本番の Supabase プロジェクトは **`LifeOS`（ref: `yrrtrgedefzlkeqfcjyj`）**。同じ組織の `ypt-for-me` は移行元なので触らない（読み取りだけ。切り替え後にアーカイブする。[`study/design.md`](./study/design.md) §8.6）。YPT-for-me アプリは切り替え後、専用の DB ユーザー `ypt_app` で `LifeOS` の `study_*` テーブルに接続する。
 - `public` のテーブルはすべて RLS が有効で、ポリシーの条件は `(select auth.uid()) = user_id`。**`anon`（ログインしていない状態）には、どのテーブルにも権限もポリシーもない。**
 
 | テーブル | `authenticated`（ログインユーザー）に許可していること | 備考 |

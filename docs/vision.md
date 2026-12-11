@@ -70,7 +70,7 @@ LifeOS は、自分の生活を管理し、あらゆる領域のデータを統�
   - 専門アプリを独立した UI（別アプリ／別ドメイン／将来のモバイルアプリ）として残す場合、同じ操作画面を LifeOS 側にも残して二重管理にしない。
   - **専門アプリ**：日常の打刻・入力・専用体験（例：YPT-for-me のタイマーや公開ダッシュボード）の「唯一の正」。
   - **LifeOS**：`Period / Goal / Project / Task` との紐付け、横断集計、AI / MCP の窓口。
-  - ※ LifeOS 内の `/study` をこのまま統合で使うか、YPT-for-me を専門フロントとして切り出して DB だけ統合するかの最終判断は未定で、実運用を踏まえて決める（判断の時期と前提は [`status.md`](./status.md) を参照）。
+  - **Study は 2026-12-11 に確定**：YPT-for-me を本体（打刻・集計・補正・管理・公開ダッシュボード）として使い続け、統合は **DB のみ**（Supabase は `LifeOS` プロジェクト 1 つ）にとどめる。YPT-for-me は Study のテーブルだけを触れる専用の DB ユーザー（`ypt_app`）で LifeOS の DB に直接つなぐ。LifeOS の `/study` は閲覧と Goal / Project / Task の紐付けだけを残す（設計は [`study/design.md`](./study/design.md) §8）。
 
 ### 技術スタック（現在地と将来候補）
 
@@ -102,7 +102,7 @@ LifeOS は、自分の生活を管理し、あらゆる領域のデータを統�
 ### データ設計の原則
 - **共通基盤で横断利用できるようにする**：領域固有の詳細データと、全領域で共有する軸（`user_id`、`Period`、日時、金額／時間など）を揃える。
 - **同じ意味のデータを重複管理しない**：1 つの事実は 1 つのテーブルにだけ保存する。
-- **外部連携は `api_tokens` で統一する**：iOS ショートカットや専門アプリからのアクセスは Personal API Token（Bearer）＋ スコープ制御で管理する。
+- **外部連携は `api_tokens` で統一する**：iOS ショートカットや専門アプリからのアクセスは Personal API Token（Bearer）＋ スコープ制御で管理する。ただし LifeOS の DB に直接つなぐ専門アプリ（YPT-for-me）は、触れるテーブルを絞った専用の DB ユーザーを使う。
 
 ### AI Agent の設計と段階的権限
 AI にデータベースへの無制限な直接アクセスを与えず、API や MCP（Tool Calling）を通じて許可された操作のみを提供する。
@@ -132,7 +132,7 @@ AI にデータベースへの無制限な直接アクセスを与えず、API �
 | :---: | :--- | :--- |
 | **1** | **LifeOS コア基盤** | 計画系（Period / Goal / Non-goal / Project / Task / Event）の整備、共通認証（Passkey / `api_tokens`） |
 | **2** | **外部連携 & AI 窓口** | 計画系 API、Muse 連携、リモート MCP サーバー（`/api/mcp`）による AI からの読み書き基盤 |
-| **3** | **Study 領域の統合** | Study DB スキーマ統合、データ移行、Plan × Actual 連携、YPT からの切り替え（その後、LifeOS `/study` に一本化するか YPT-for-me を専門フロントとして残すかを確定） |
+| **3** | **Study 領域の統合** | Study DB スキーマ統合、データ移行、Plan × Actual 連携、YPT-for-me の接続先を LifeOS の DB に切り替え（YPT-for-me が本体、LifeOS は閲覧と紐付け） |
 | **4** | **生活領域の拡張** | 家計簿（Finance App）を皮切りに、Health / Habit / Dev Tracker などを順次追加 |
 | **5** | **Intelligence & ネイティブ体験** | 全領域を横断する AI 週次レビュー・提案の自動化、将来の Expo / Live Activity / Dynamic Island 対応 |
 
@@ -148,7 +148,6 @@ AI にデータベースへの無制限な直接アクセスを与えず、API �
 5. **長期的に育てること**：完成を急がず、日常運用を通じて改善・拡張する。
 
 ### 今後の検討事項
-- **Study の最終配置**：LifeOS `/study` に一本化するか、DB だけ LifeOS に統合して `YPT-for-me` を専門フロントとして残すか（判断の時期は [`status.md`](./status.md) を参照）。
 - **Finance App（家計簿）の要件定義**：テーブル設計（`finance_*`）、決済ショートカット連携、`Period / Project` との紐付け方。
 - **Study / Finance への MCP ツール拡張**：計画系 6 リソースに続き、実績データも MCP から参照・分析できるようにする。
 - **安全性とデータ保全の具体化**：操作ログ・取り消し・バックアップ・エクスポートを、AI の書き込み権限を広げる前にどこまで実装するか（§5）。

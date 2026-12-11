@@ -28,7 +28,7 @@ export LIFEOS_TARGET_USER_ID="<your-lifeos-auth-user-uuid>"
 | 回 | タイミング | やること | YPT |
 | :--- | :--- | :--- | :--- |
 | **① 初回の移行** | 今（Phase 3 の前） | 過去ログを LifeOS にコピーして突合 | このあとも使い続ける |
-| **② 最後の同期** | Phase 3 完了後、LifeOS に切り替える日 | ① 以降に YPT で**増えた分と直した分**を取り込み、突合 → iOS ショートカットを切り替え | この日を境に使わない（アーカイブ） |
+| **② 最後の同期** | YPT-for-me の接続先を LifeOS の DB に切り替える日（[`docs/study/design.md`](../../docs/study/design.md) §8.6） | ① 以降に YPT で**増えた分と直した分**を取り込み、突合 → YPT-for-me の本番環境変数を LifeOS の DB 向けに変えてデプロイ | 旧 `ypt-for-me` DB はこの日を境に使わない（アーカイブ）。YPT-for-me のアプリは使い続ける |
 
 - **① と ② の間は、LifeOS 側の移行済みデータを編集しないでください。** ② で YPT の内容に揃えるときに上書きされます（LifeOS で付けた `goal_id` / `project_id` / `task_id` だけは上書きしません）。
 - **どちらの回も、YPT で計測中のセッションがない状態で実行します。** 計測中のセッションがあると `--execute` は止まります（LifeOS 側で止まらないセッションになるのを防ぐため）。
@@ -62,7 +62,7 @@ node scripts/migrate-ypt/verify.mjs
 
 - ドライランに「Already-migrated rows that changed in YPT」として、① 以降に YPT で編集・停止された行が表示されます。
 - **新しく増えた行**は `ON CONFLICT DO NOTHING` で追加され、**直された行**は `--update-existing` で YPT の内容に更新されます。直された行があるのに `--update-existing` を付けずに `--execute` すると、何も書き込まずに止まります。
-- `verify.mjs` が終了コード `0` を返したら、iOS ショートカットの送信先 URL と `Authorization: Bearer <新トークン>` を LifeOS に切り替え、NFC で Start / Stop を実機確認します。
+- `verify.mjs` が終了コード `0` を返したら、YPT-for-me の本番環境変数を LifeOS の DB 向け（`ypt_app`）に変えてデプロイし、NFC で Start / Stop を実機確認します。iOS ショートカットは変更しません（2026-12-11 の方針変更。[`docs/study/design.md`](../../docs/study/design.md) §8）。
 
 ## 突合検証（単体実行・読み取りのみ）
 
