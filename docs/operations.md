@@ -70,7 +70,7 @@
 ```mermaid
 flowchart LR
   A["Claude Code で実装<br/>（lint・test・build を通す）"] --> B["PR を作成"]
-  B --> C["GitHub の自動レビュー<br/>（claude-review）"]
+  B --> C["PR に /review とコメント<br/>（code-reviewer がレビュー）"]
   C --> D["Antigravity が PR をレビュー"]
   D -- 指摘あり --> E["Claude Code が同じブランチに修正コミット"]
   E --> C
@@ -79,12 +79,12 @@ flowchart LR
 ```
 
 - **2026-12-03 から、Claude Code が実装し、Antigravity がレビューする分担にした**（Antigravity の利用枠を、実装より軽いレビューに回すため。MCP サーバーの Step 1 から）。Claude Code は実装・ローカル検証・PR 作成・修正に加えて、これまでどおり本番 DB の適用と、ユーザーの指示でのマージを行う。
-  - Antigravity の利用枠が足りないときは、GitHub の `claude-review` とユーザーの判断でレビューの代わりにする。**書いた Claude Code 自身のレビューだけではマージしない。**
+  - Antigravity の利用枠が足りないときは、`/review`（code-reviewer）とユーザーの判断でレビューの代わりにする。**書いた Claude Code 自身のレビューだけではマージしない。**
   - これまでの分担の記録：Muse 連携は Claude Code が実装・Antigravity がレビュー、計画系 API は Antigravity が実装・Claude Code がレビュー（どちらも完了済み）。
 - **1 Step = 1 ブランチ = 1 PR**。ブランチは最新の `main` から切る。命名は `feat/study-XX-<slug>`（Muse 連携は `feat/muse-XX-<slug>`、計画系 API は `feat/planning-XX-<slug>`、MCP サーバーは `feat/mcp-XX-<slug>`）。
 - **PR 作成前のチェック**：`npm run lint` / `npm test`（Vitest）/ `npm run build` が通ること。
 - **PR の説明**には「変更内容」「確認手順」「設計書との対応箇所」を書く。
-- **自動レビュー**：PR の作成時と push のたびに `.github/workflows/claude-code-review.yml` が動く。PR のコメントに `@claude 〜して` と書くと `.github/workflows/claude.yml` が対応する。
+- **`/review` によるレビュー**：PR に `/review` とコメントすると、常駐ツール [code-reviewer](https://github.com/sora-0311-1131/code-reviewer) 経由で Claude Code がレビューを投稿する。`/review セキュリティ重視で` のように指示も足せる。PR の作成時や push では動かないので、修正後にもう一度見てほしいときは再度コメントする。
 - **マージ**：ユーザーの明示的な指示があるときだけ。マージ後は `docs/status.md` を更新する。マージ済みブランチは削除する（Claude Code のクラウドセッションからはブランチを削除できないので、GitHub の「Automatically delete head branches」をオンにするか手動で消す）。
 
 ---

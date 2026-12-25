@@ -13,7 +13,7 @@
 flowchart LR
   A["1. main 最新化 & ブランチ作成"] --> B["2. Antigravity が実装 & ローカル検証\n(lint / build / test)"]
   B --> C["3. Antigravity が push & PR 作成"]
-  C --> D["4. Claude Code がレビュー\n(claude-review + ローカル確認)"]
+  C --> D["4. Claude Code がレビュー\n(/review + ローカル確認)"]
   D -- 修正あり --> E["5. Antigravity が同じブランチで修正 & 再 push"]
   E --> D
   D -- 問題なし --> F{"6. ユーザーの指示で Claude Code がマージ\n(Step 2 は本番 DB 適用も)\n& docs/status.md 更新 & 次 Step へ"}
