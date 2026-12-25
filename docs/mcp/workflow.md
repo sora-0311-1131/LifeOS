@@ -7,13 +7,13 @@
 
 ## 進行ルール（このワークフロー共通）
 
-**[`../operations.md`](../operations.md) §5 の分担（2026-12-03 から）どおり、Claude Code が実装し、Antigravity がレビューする。マージはユーザーの指示で Claude Code が行う。**（Phase 1 は DB 変更なし。Antigravity の利用枠が足りないときは、`claude-review` とユーザーの判断でレビューの代わりにする）
+**[`../operations.md`](../operations.md) §5 の分担（2026-12-03 から）どおり、Claude Code が実装し、Antigravity がレビューする。マージはユーザーの指示で Claude Code が行う。**（Phase 1 は DB 変更なし。Antigravity の利用枠が足りないときは、`/review`（code-reviewer）とユーザーの判断でレビューの代わりにする）
 
 ```mermaid
 flowchart LR
   A["1. main 最新化 & ブランチ作成"] --> B["2. Claude Code が実装 & ローカル検証\n(lint / test / build)"]
   B --> C["3. Claude Code が push & PR 作成"]
-  C --> D["4. Antigravity がレビュー\n(+ claude-review)"]
+  C --> D["4. Antigravity がレビュー\n(+ /review)"]
   D -- 修正あり --> E["5. Claude Code が同じブランチで修正 & 再 push"]
   E --> D
   D -- 問題なし --> F{"6. ユーザーの指示で Claude Code がマージ\n& docs/status.md 更新 & 次 Step へ"}
